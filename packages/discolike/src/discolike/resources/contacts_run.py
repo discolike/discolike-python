@@ -72,6 +72,7 @@ class RunCompanyResponse(DiscolikeModel):
     mailboxes_checked: int = 0
     validated_contacts: int = 0
     linkedin_contacts: int = 0
+    public_email: str | None = None
     contacts: list[ContactsRunRow] = Field(default_factory=list)
 
 

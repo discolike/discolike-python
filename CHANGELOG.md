@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- SDK: `ContactsRunRequest.include_public_emails` (default off, omitted unless set) also returns each delivered company's public role address (info@, sales@ ...) as `RunCompanyResponse.public_email`: free, unverified, not counted toward `max_companies` or `per_company`. Companies from a supplied domain list get it even with no delivered contact. The CSV export adds a row per such company with `email_status` `public`. It needs an API release that knows the field.
 - SDK: requires `authlib>=1.9.1`, so installs no longer resolve to authlib versions with known security advisories.
 
 ## 0.7.2 (2026-11-19)
