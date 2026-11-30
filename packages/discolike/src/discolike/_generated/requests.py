@@ -2152,7 +2152,7 @@ class CountParams(DiscolikeRequest):
     min_digital_footprint: Annotated[
         int | None,
         Field(
-            description="Minimum digital footprint score (0-800). Default 25.",
+            description="Minimum digital footprint score (0-800). Default 0 on counts; Discover defaults to 25.",
             ge=0,
             le=800,
             title="Min Digital Footprint",
