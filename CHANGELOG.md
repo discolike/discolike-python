@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- SDK: requires `authlib>=1.9.1`, so installs no longer resolve to authlib versions with known security advisories.
+
 ## 0.7.2 (2026-11-19)
 
 - SDK/CLI: `ContactsRunEventsParams.tail` (`discolike contacts run events --tail`) returns the newest page of a run's events instead of reading from `after`, so a finished or long run shows what happened last. Poll on with `after=next_cursor`. Omitted unless set; it needs an API release that knows the parameter.
