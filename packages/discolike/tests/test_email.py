@@ -10,6 +10,7 @@ import pytest
 
 import discolike._jobs as jobs_module
 from discolike import JobFailedError
+from discolike import JobTimeoutError
 from discolike.requests import FindEmailBatchRequest
 from discolike.requests import FindEmailRequest
 from discolike.resources.email import AsyncEmailBatch
@@ -627,3 +628,48 @@ async def test_reattachment_is_silent_and_still_polls_async(
 
     assert isinstance(output, ValidationOutput)
     assert output.reason == "no_mailbox"
+
+
+def test_batch_preserves_fields_and_server_kind(make_client: ClientFactory) -> None:
+    payload = {
+        "kind": "mixed",
+        "future": 7,
+        "results": [{"kind": "verify", "future": True, "status": "completed", "result": {"is_deliverable": True}}],
+    }
+    with make_client(lambda request: httpx2.Response(200, json=payload)) as client:
+        batch = EmailBatch(client._transport, batch_id="b", kind="find").results()
+    assert isinstance(batch.results[0].result, ValidationOutput)
+    dumped = batch.to_dict()
+    assert (dumped["kind"], dumped["future"]) == ("mixed", 7)
+    assert (dumped["results"][0]["kind"], dumped["results"][0]["future"]) == ("verify", True)
+
+
+@pytest.mark.parametrize("batch", [False, True])
+async def test_async_email_stops_polling_at_deadline(
+    monkeypatch: pytest.MonkeyPatch, make_async_client: AsyncClientFactory, batch: bool
+) -> None:
+    now = 0.0
+    sleeps: list[float] = []
+    calls: list[str] = []
+
+    async def sleep(seconds: float) -> None:
+        nonlocal now
+        sleeps.append(seconds)
+        now += seconds
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request.url.path)
+        return httpx2.Response(200, json={"total": 1, "status": "pending"})
+
+    monkeypatch.setattr(jobs_module.time, "monotonic", lambda: now)
+    monkeypatch.setattr(jobs_module.asyncio, "sleep", sleep)
+    async with make_async_client(handler) as client:
+        wait = (
+            AsyncEmailBatch(client._transport, batch_id="b", kind="find").results
+            if batch
+            else AsyncEmailJob(client._transport, job_id="j").wait
+        )
+        with pytest.raises(JobTimeoutError):
+            await wait(max_wait=1, poll_interval=60)
+    assert sleeps == [1]
+    assert len(calls) == 2

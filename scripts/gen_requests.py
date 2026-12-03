@@ -44,6 +44,8 @@ CODEGEN_ARGS = [
     BASE_CLASS,
     "--use-annotated",
     "--field-constraints",
+    "--field-extra-keys-without-x-prefix",
+    "x-repr",
     "--use-standard-collections",
     "--use-union-operator",
     "--collapse-root-models",
@@ -233,6 +235,8 @@ def normalize_schema(schema: dict[str, Any]) -> dict[str, Any]:
         for name, prop in schema.get("properties", {}).items()
         if not prop.get("deprecated", False)
     }
+    if "api_key" in properties:
+        properties["api_key"] = {**properties["api_key"], "x-repr": False}
     return {key: value for key, value in schema.items() if key != "additionalProperties"} | {"properties": properties}
 
 

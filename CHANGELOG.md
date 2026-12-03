@@ -6,6 +6,15 @@
 - CLI: `discolike contacts run create --include-public-emails` sets the same field.
 - SDK: `ContactsRunRequest` no longer sends `include_linkedin_only` or `include_public_emails` as `null` when set to `None`; the API rejected that with a 422. `None` now means not set.
 - SDK: requires `authlib>=1.9.1`, so installs no longer resolve to authlib versions with known security advisories.
+- SDK: OAuth clients only pick up tokens rotated by another process for the same login.
+- SDK: `segment()` no longer retries after a read timeout or a 502/503/504, since each call starts a new task; it retries only connection errors and HTTP 429, like other task-creating calls.
+- SDK: Authenticated requests refuse redirects to another origin.
+- SDK: Credential and provider request representations hide API keys and OAuth tokens.
+- SDK: `wait()` on jobs and email jobs no longer sleeps past `max_wait`: the last sleep is cut to the time left, then one final status check.
+- SDK: Job status accepts arbitrary JSON values in cost metadata.
+- SDK: Unfollowed redirects raise an error, including when cancelling a job.
+- SDK: Automatic retries and `RateLimitError.retry_after` honor HTTP-date Retry-After headers.
+- SDK: Email job and batch results preserve server-provided fields in `to_dict()`.
 
 ## 0.7.2 (2026-11-19)
 

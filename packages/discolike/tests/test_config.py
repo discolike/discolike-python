@@ -75,6 +75,7 @@ def test_save_and_load_oauth_credential(isolated_config) -> None:
     assert stored["auth_method"] == "oauth"
     assert stored["oauth"] == {
         "access_token": "at",
+        "login_session_id": None,
         "refresh_token": "rt",
         "expires_at": 1.0,
         "client_id": "c",

@@ -128,6 +128,7 @@ def test_exchange_code_posts_form_and_builds_credential() -> None:
         resource=BASE_URL,
         transport=transport_for(handler),
     )
+    assert credential.login_session_id
     request = seen[0]
     assert request.headers["Content-Type"].startswith("application/x-www-form-urlencoded")
     assert form(request) == {

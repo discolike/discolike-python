@@ -80,25 +80,25 @@ result = job.wait()
 
 ### Contacts runs
 
-`client.contacts_run` finds people at companies in four steps: `find_contacts`, `find_missing` (web search at companies with no indexed contact), `review` and `find_emails`. A `step_by_step` run (the default) pauses with `status="waiting"` after each step; `continue_()` starts the next one. `find_emails` bills per result; an optional `email_cap_usd`, given at create or on the continue that enters it, caps that spend, and without one it runs until the account balance runs out.
+`client.contacts_run` finds and validates contacts automatically: `create()` starts the run, `wait()` polls until it is done, failed or cancelled, and `rows()` returns every row, paged for you. Validated delivery bills per result; `email_cap_usd` on the request caps that spend, and without one the run is capped at your available balance.
 
 ```python
-from discolike.requests import ContactsRunRequest, ContinueRunRequest
+from discolike.requests import ContactsRunRequest
 
 run = client.contacts_run.create(
     ContactsRunRequest.model_validate(
         {
             "companies": {"source": "prompt", "icp_text": "Independent dental clinics in Ohio"},
-            "people": {"titles": ["Practice Owner", "Office Manager"]},
+            "people": {"fit": "Practice owners and office managers"},
+            "email_cap_usd": 20,
         }
     )
 )
-run = client.contacts_run.wait(run.id, follow=True)  # Stops before find_emails: no cap given.
-rows = client.contacts_run.rows(run.id)  # Every row, paged for you.
-run = client.contacts_run.continue_(run.id, ContinueRunRequest(generation=run.generation, email_cap_usd=20))
+run = client.contacts_run.wait(run.id)
+rows = client.contacts_run.rows(run.id)
 ```
 
-`companies` takes `{"source": "prompt", "icp_text": ...}` (up to `max_companies`, default 500), `{"source": "domains", "domains": [...]}` or `{"source": "lookalike", "persona_ids": [...]}`. `max_contacts` keeps only the best-fit N contacts across all companies (`per_company` still caps each one), and `auto_stop=False` turns off the relevance cut, keeping every contact up to `per_company`, best fit first; both stay off the wire unless set. `wait(follow=True)` also stops at a failed step, which you continue with `redo=True`. Every continue carries the run's current `generation`; a stale one is a 409 (`ValidationError`), and a run idle for 30 days answers 410. `contacts.search`, `contacts.count` and `contacts.generate` are deprecated in favor of contacts runs; their endpoints sunset on 2026-12-31.
+`companies` takes `{"source": "prompt", "icp_text": ...}`, `{"source": "domains", "domains": [...]}` or `{"source": "lookalike", "persona_ids": [...]}`; `max_companies` (default 500) is the number of companies to deliver contacts at and `per_company` (default 10) caps each one. `include_linkedin_only=True` also delivers people whose email could not be verified, with their LinkedIn profile, at 1 record each. `include_public_emails=True` adds each company's public role inbox (info@, sales@ ...) as `public_email`: free, unverified, and not a validated contact. Both stay off the wire unless set. `JobTimeoutError` from `wait()` stops local polling only; the run keeps going. `contacts.search`, `contacts.count` and `contacts.generate` are deprecated in favor of contacts runs; their endpoints sunset on 2026-12-31.
 
 ### Contact generation without an LLM key
 

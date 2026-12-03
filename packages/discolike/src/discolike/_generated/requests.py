@@ -2695,7 +2695,7 @@ class LLMProviderCreateRequest(DiscolikeRequest):
             title="Base Url",
         ),
     ] = None
-    api_key: Annotated[str, Field(description="API key for the provider", title="Api Key")]
+    api_key: Annotated[str, Field(description="API key for the provider", repr=False, title="Api Key")]
 
 
 class LLMProviderUpdateRequest(DiscolikeRequest):
@@ -2728,6 +2728,7 @@ class LLMProviderUpdateRequest(DiscolikeRequest):
         str | None,
         Field(
             description="API key for the provider (null to keep existing)",
+            repr=False,
             title="Api Key",
         ),
     ]
@@ -2748,7 +2749,11 @@ class SearchProviderRequest(DiscolikeRequest):
     ]
     api_key: Annotated[
         str | None,
-        Field(description="Plaintext API key (null to keep unchanged)", title="Api Key"),
+        Field(
+            description="Plaintext API key (null to keep unchanged)",
+            repr=False,
+            title="Api Key",
+        ),
     ] = None
     base_url: Annotated[
         str | None,

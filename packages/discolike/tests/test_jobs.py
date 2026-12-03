@@ -2,6 +2,7 @@ import httpx2
 import pytest
 
 import discolike._jobs as jobs_module
+from discolike import DiscolikeError
 from discolike import JobFailedError
 from discolike import JobTimeoutError
 from discolike._jobs import FAMILY_DISCOGEN
@@ -140,3 +141,34 @@ async def test_async_job_wait() -> None:
     transport = AsyncTransport(api_key_auth("k"), base_url=BASE, timeout=5.0, max_retries=0, http_client=http)
     final = await AsyncJob(transport, task_family=FAMILY_DISCOGEN, task_id="t-1").wait(max_wait=60.0)
     assert final.status == "completed"
+
+
+def test_cancel_rejects_redirect() -> None:
+    with pytest.raises(DiscolikeError) as caught:
+        make_job(lambda request: httpx2.Response(307, headers={"Location": "/new"})).cancel()
+    assert caught.value.status_code == 307
+
+
+def test_cost_metadata_accepts_json_values() -> None:
+    metadata = {"total": 0.15, "models": ["test"], "detail": None}
+    job = make_job(_status_sequence([{"status": "completed", "cost_metadata": metadata}]))
+    assert job.status().cost_metadata == metadata
+
+
+def test_wait_caps_sleep_and_stops_at_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+    polls = []
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        sleeps.append(seconds)
+        now += seconds
+
+    monkeypatch.setattr(jobs_module.time, "monotonic", lambda: now)
+    monkeypatch.setattr(jobs_module.time, "sleep", sleep)
+    job = make_job(_status_sequence([{"status": "in_progress"}]))
+    with pytest.raises(JobTimeoutError):
+        job.wait(max_wait=1, poll_interval=60, on_poll=polls.append)
+    assert sleeps == [1]
+    assert len(polls) == 2

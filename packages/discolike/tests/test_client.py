@@ -173,7 +173,12 @@ async def test_async_client_accepts_injected_credential() -> None:
 def test_client_from_config_reloads_before_refreshing() -> None:
     save_credential(
         OAuthCredential(
-            access_token="stale", refresh_token="rt-1", expires_at=0.0, client_id="c", token_endpoint="https://t/token"
+            login_session_id="same-login",
+            access_token="stale",
+            refresh_token="rt-1",
+            expires_at=0.0,
+            client_id="c",
+            token_endpoint="https://t/token",
         )
     )
     seen: list[str] = []
@@ -187,6 +192,7 @@ def test_client_from_config_reloads_before_refreshing() -> None:
     with Discolike(base_url="https://api.test/v1", http_client=http) as client:
         save_credential(
             OAuthCredential(
+                login_session_id="same-login",
                 access_token="fresh-elsewhere",
                 refresh_token="rt-2",
                 expires_at=time.time() + 3600,

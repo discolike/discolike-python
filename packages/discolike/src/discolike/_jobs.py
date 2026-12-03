@@ -41,7 +41,7 @@ class JobStatus(DiscolikeModel):
     # est_cost_usd) when a BYOS search provider ran. search_calls counts the
     # model's built-in search only; on a BYOS run read search_provider instead.
     estimated_cost: float | None = None
-    cost_metadata: dict[str, dict[str, Any]] | None = None
+    cost_metadata: dict[str, Any] | None = None
     title_validation: Literal["llm", "none"] | str | None = None
 
 
@@ -75,12 +75,13 @@ class Job:
                 raise JobFailedError(str(current.result or "task failed"), payload=current.to_dict())
             if current.status in TERMINAL_STATUSES:
                 return current
-            if time.monotonic() >= deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise JobTimeoutError(
                     f"Task {self.task_id} did not finish within {max_wait:.0f}s — it is still running "
                     f"server-side; call wait() again to resume or check status() later"
                 )
-            time.sleep(poll_interval)
+            time.sleep(min(poll_interval, remaining))
 
 
 class AsyncJob:
@@ -115,9 +116,10 @@ class AsyncJob:
                 raise JobFailedError(str(current.result or "task failed"), payload=current.to_dict())
             if current.status in TERMINAL_STATUSES:
                 return current
-            if time.monotonic() >= deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise JobTimeoutError(
                     f"Task {self.task_id} did not finish within {max_wait:.0f}s — it is still running "
                     f"server-side; call wait() again to resume or check status() later"
                 )
-            await asyncio.sleep(poll_interval)
+            await asyncio.sleep(min(poll_interval, remaining))

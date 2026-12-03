@@ -6,6 +6,7 @@ import httpx2
 import pydantic
 import pytest
 
+from discolike import APIConnectionError
 from discolike._jobs import FAMILY_SEGMENT
 from discolike._jobs import AsyncJob
 from discolike._jobs import Job
@@ -189,3 +190,21 @@ def test_route_metadata_stamped() -> None:
     assert get_discolike_route(EnrichResource.append) == ("POST", "/append", True)
     assert get_discolike_route(EnrichResource.segment) == ("GET", "/segment", True)
     assert get_discolike_route(EnrichResource.segment_file) == ("POST", "/segment", True)
+
+
+async def test_segment_does_not_retry_read_timeout(
+    make_client: ClientFactory, make_async_client: AsyncClientFactory
+) -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request.url.path)
+        raise httpx2.ReadTimeout("response lost")
+
+    params = SegmentParams(domains="example.com")
+    with make_client(handler) as client, pytest.raises(APIConnectionError):
+        client.segment(params)
+    async with make_async_client(handler) as async_client:
+        with pytest.raises(APIConnectionError):
+            await async_client.segment(params)
+    assert calls == ["/v1/segment"] * 2
