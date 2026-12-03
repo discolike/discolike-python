@@ -338,3 +338,14 @@ def test_public_route_metadata(resource) -> None:
         "events": ("GET", "/contacts/run/{run_id}/events", True),
         "cancel": ("POST", "/contacts/run/{run_id}/cancel", True),
     }
+
+
+@pytest.mark.parametrize("flag", ["include_linkedin_only", "include_public_emails"])
+@pytest.mark.parametrize(("value", "expected"), [("omit", None), (None, None), (False, False), (True, True)])
+def test_boolean_flags_never_go_out_as_null(flag: str, value: object, expected: bool | None) -> None:
+    extra = {} if value == "omit" else {flag: value}
+    wire = ContactsRunRequest.model_validate(
+        {"companies": {"source": "domains", "domains": ["acme.com"]}} | extra
+    ).to_wire()
+    assert wire.get(flag) is expected
+    assert (flag in wire) is (expected is not None)

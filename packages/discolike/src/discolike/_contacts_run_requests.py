@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from typing import Annotated
+from typing import Any
 from typing import Literal
 
 from pydantic import AwareDatetime
@@ -232,6 +233,9 @@ class PromptCompanies(DiscolikeRequest):
     filters: PromptCompanyFilters = Field(default_factory=PromptCompanyFilters)
 
 
+NON_NULL_FLAGS = ("include_linkedin_only", "include_public_emails")
+
+
 class ContactsRunRequest(DiscolikeRequest):
     model_config = ConfigDict(extra="forbid")
 
@@ -247,6 +251,14 @@ class ContactsRunRequest(DiscolikeRequest):
     exclude_domains: list[str] = Field(default_factory=list, max_length=100)
     create_key: str | None = None
     timezone: str | None = None
+
+    def to_wire(self) -> dict[str, Any]:
+        wire = super().to_wire()
+        # The API types these flags as plain bool, so an explicit None means "not set", never null.
+        for flag in NON_NULL_FLAGS:
+            if wire.get(flag, False) is None:
+                del wire[flag]
+        return wire
 
 
 class ContactsRunEventsParams(DiscolikeRequest):
