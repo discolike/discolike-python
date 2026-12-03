@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import json
+import math
+import time
+from datetime import UTC
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx2
@@ -118,13 +122,27 @@ def _extract_message(response: httpx2.Response) -> tuple[str, Any]:
     return json.dumps(payload)[:500], payload
 
 
+def parse_retry_after(header: str | None) -> float | None:
+    if not header:
+        return None
+    if header.isascii() and header.replace(".", "", 1).isdigit():
+        seconds = float(header)
+        return seconds if math.isfinite(seconds) else None
+    try:
+        date = parsedate_to_datetime(header)
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=UTC)
+        return max(0.0, date.timestamp() - time.time())
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
+
+
 def raise_for_status(response: httpx2.Response) -> None:
-    if response.status_code < 400:
+    if response.is_success:
         return
     message, payload = _extract_message(response)
     if response.status_code == 429:
-        header = response.headers.get("Retry-After")
-        retry_after = float(header) if header and header.replace(".", "", 1).isdigit() else None
+        retry_after = parse_retry_after(response.headers.get("Retry-After"))
         raise RateLimitError(message, status_code=429, payload=payload, retry_after=retry_after)
     detail = payload.get("detail") if isinstance(payload, dict) else None
     if response.status_code == 403 and isinstance(detail, dict) and detail.get("code") == INSUFFICIENT_BALANCE_CODE:

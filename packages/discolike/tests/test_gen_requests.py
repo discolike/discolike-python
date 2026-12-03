@@ -199,7 +199,10 @@ def test_normalize_schema_leaves_required_nullable_unions_alone(gen) -> None:
         "properties": {"api_key": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
         "required": ["api_key"],
     }
-    assert gen.normalize_schema(schema)["properties"]["api_key"] == {"anyOf": [{"type": "string"}, {"type": "null"}]}
+    assert gen.normalize_schema(schema)["properties"]["api_key"] == {
+        "anyOf": [{"type": "string"}, {"type": "null"}],
+        "x-repr": False,
+    }
 
 
 def test_normalize_schema_strips_scalar_item_constraints(gen) -> None:

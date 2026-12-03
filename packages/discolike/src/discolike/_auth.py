@@ -62,6 +62,7 @@ class DiscolikeAuth(httpx2.Auth):
         stored = self.reload()
         if (
             not isinstance(stored, OAuthCredential)
+            or stored.login_session_id != credential.login_session_id
             or stored.access_token == credential.access_token
             or stored.expires_within(REFRESH_LEEWAY_SECONDS)
         ):
@@ -70,8 +71,9 @@ class DiscolikeAuth(httpx2.Auth):
         return stored
 
     def _store(self, rotated: OAuthCredential) -> OAuthCredential:
+        previous = self._credential
         self._credential = rotated
-        if self.on_update is not None:
+        if self.on_update is not None and (self.reload is None or self.reload() == previous):
             self.on_update(rotated)
         return rotated
 

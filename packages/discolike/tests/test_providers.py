@@ -6,6 +6,7 @@ import httpx2
 import pydantic
 import pytest
 
+from discolike._models import DiscolikeRequest
 from discolike.requests import LLMProviderCreateRequest
 from discolike.requests import LLMProviderUpdateRequest
 from discolike.requests import SearchProviderRequest
@@ -433,3 +434,18 @@ def test_route_metadata_stamped() -> None:
         "/llm-providers/test-connection",
         True,
     )
+
+
+@pytest.mark.parametrize("model", [LLMProviderCreateRequest, LLMProviderUpdateRequest, SearchProviderRequest])
+def test_provider_key_hidden_from_repr(model: type[DiscolikeRequest]) -> None:
+    request = model.model_validate(
+        {
+            "integration_name": "integration",
+            "provider": "example",
+            "model_name": "model",
+            "search_model": "model",
+            "api_key": "sensitive-key",
+        }
+    )
+    assert "sensitive-key" not in repr(request)
+    assert request.to_wire()["api_key"] == "sensitive-key"

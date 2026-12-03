@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 from collections.abc import Callable
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import httpx2
 import pytest
 from typer.testing import CliRunner
 
+from discolike._client import DEFAULT_MAX_RETRIES
 from discolike_cli import bulk
 from discolike_cli.main import app
 from discolike_testkit import Handler
@@ -81,6 +83,135 @@ class Recorder:
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("time.sleep", lambda _seconds: None)
+
+
+@pytest.fixture
+def contacts_args(tmp_path: Path) -> list[str]:
+    domains = tmp_path / "companies.csv"
+    domains.write_text("domain\na.com\n")
+    return ["bulk", "contacts", "--domains-file", str(domains), "--out", str(tmp_path / "contacts.csv"), *NO_LIMIT]
+
+
+def test_bulk_contacts_does_not_retry_ambiguous_read_timeout(
+    contacts_args: list[str], install_build_client: Callable[[Handler], None]
+) -> None:
+    attempts: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        attempts.append(request)
+        raise httpx2.ReadTimeout("timed out reading response", request=request)
+
+    install_build_client(handler)
+    result = runner.invoke(app, contacts_args)
+    assert result.exit_code == 5, result.output
+    assert [(req.method, req.url.path) for req in attempts] == [("POST", "/v1/contacts/discover")]
+    error = json.loads(result.stderr.splitlines()[-1])
+    assert error["code"] == "network_error"
+    assert "the request may have run" in result.stderr
+
+
+def test_bulk_companies_does_not_retry_exclusion_list_read_timeout(
+    tmp_path: Path, install_build_client: Callable[[Handler], None]
+) -> None:
+    attempts: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/v1/discover":
+            return httpx2.Response(HTTPStatus.OK, json=_companies("a", bulk.MIN_EXCLUSION_LIST))
+        attempts.append(request)
+        raise httpx2.ReadTimeout("timed out reading response", request=request)
+
+    install_build_client(handler)
+    result = runner.invoke(
+        app,
+        [
+            "bulk",
+            "companies",
+            "--page-size",
+            str(bulk.MIN_EXCLUSION_LIST),
+            "--out",
+            str(tmp_path / "out.csv"),
+            *NO_LIMIT,
+        ],
+    )
+    assert result.exit_code == 5, result.output
+    assert [(req.method, req.url.path) for req in attempts] == [("POST", "/v1/queries/exclusion-list")]
+    assert "the request may have run" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("error_type", "failed_attempts"),
+    [(httpx2.ConnectError, DEFAULT_MAX_RETRIES + 1), (httpx2.ConnectTimeout, 1)],
+)
+def test_bulk_contacts_retries_pre_send_connection_failures(
+    contacts_args: list[str],
+    install_build_client: Callable[[Handler], None],
+    error_type: type[httpx2.TransportError],
+    failed_attempts: int,
+) -> None:
+    attempts = 0
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts <= failed_attempts:
+            raise error_type("connection failed", request=request)
+        return httpx2.Response(HTTPStatus.OK, json={"results": {}})
+
+    install_build_client(handler)
+    result = runner.invoke(app, contacts_args)
+    assert result.exit_code == 0, result.output
+    assert attempts == failed_attempts + 1
+
+
+def test_bulk_contacts_persistent_429_keeps_rate_limit_error_and_skips_final_sleep(
+    contacts_args: list[str], install_build_client: Callable[[Handler], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sleeps: list[float] = []
+    retry_after = 2
+    monkeypatch.setattr(bulk.time, "sleep", sleeps.append)
+    install_build_client(
+        lambda request: httpx2.Response(
+            HTTPStatus.TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
+            json={"detail": "rate limit reached"},
+        )
+    )
+    result = runner.invoke(app, contacts_args)
+    assert result.exit_code == 4, result.output
+    assert json.loads(result.stderr.splitlines()[-1]) == {
+        "error": "RateLimitError",
+        "code": "rate_limited",
+        "message": "rate limit reached",
+        "status_code": HTTPStatus.TOO_MANY_REQUESTS,
+        "exit_code": 4,
+        "retry_after": retry_after,
+    }
+    assert sleeps == [retry_after] * (bulk.RETRY_ATTEMPTS * (DEFAULT_MAX_RETRIES + 1) - 1)
+
+
+@pytest.mark.parametrize("empty_output", [False, True])
+def test_bulk_contacts_refuses_resume_without_checkpointed_output(
+    contacts_args: list[str],
+    tmp_path: Path,
+    install_build_client: Callable[[Handler], None],
+    build_client_calls: list[dict[str, object]],
+    empty_output: bool,
+) -> None:
+    out = tmp_path / "contacts.csv"
+    checkpoint = out.with_suffix(".csv.checkpoint")
+    if empty_output:
+        out.touch()
+    saved = f"{_fingerprint(['a.com'], 10)}\n0\n"
+    checkpoint.write_text(saved)
+    install_build_client(lambda request: httpx2.Response(HTTPStatus.OK, json={"results": {}}))
+    result = runner.invoke(app, contacts_args)
+    assert result.exit_code == 2
+    assert "missing or empty" in plain_output(result.stderr)
+    assert "Restore the output CSV to resume" in plain_output(result.stderr)
+    assert build_client_calls == []
+    assert out.exists() == empty_output
+    assert checkpoint.read_text() == saved
 
 
 # --------------------------------------------------------------------------- companies

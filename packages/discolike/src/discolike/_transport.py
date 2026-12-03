@@ -11,6 +11,8 @@ from typing import Any
 import httpx2
 
 from discolike._exceptions import APIConnectionError
+from discolike._exceptions import DiscolikeError
+from discolike._exceptions import parse_retry_after
 from discolike._exceptions import raise_for_status
 from discolike._version import __version__
 
@@ -79,19 +81,25 @@ def _default_headers() -> dict[str, str]:
     return {"User-Agent": f"discolike-python/{__version__}"}
 
 
-def _retryable_statuses(method: str) -> frozenset[int]:
-    return RETRYABLE_STATUSES if method in IDEMPOTENT_METHODS else NON_IDEMPOTENT_RETRYABLE_STATUSES
+_BASE_ORIGIN = "discolike.base_url"
 
 
-def _retryable_exceptions(method: str) -> tuple[type[Exception], ...]:
-    return (httpx2.TransportError,) if method in IDEMPOTENT_METHODS else NON_IDEMPOTENT_RETRYABLE_EXCEPTIONS
+def _guard_origin(request: httpx2.Request) -> None:
+    base = request.extensions.get(_BASE_ORIGIN)
+    url = request.url
+    if base is not None and (url.scheme, url.host, url.port) != (base.scheme, base.host, base.port):
+        raise DiscolikeError("Refusing to send an authenticated request to another origin")
+
+
+async def _guard_async_origin(request: httpx2.Request) -> None:
+    _guard_origin(request)
 
 
 def _retry_delay(response: httpx2.Response | None, attempt: int) -> float:
     if response is not None:
-        header = response.headers.get("Retry-After")
-        if header and header.replace(".", "", 1).isdigit():
-            return float(header)
+        seconds = parse_retry_after(response.headers.get("Retry-After"))
+        if seconds is not None:
+            return seconds
     return BACKOFF_BASE_SECONDS * (2**attempt)
 
 
@@ -108,6 +116,8 @@ class Transport:
         if http_client is not None and not str(http_client.base_url):
             http_client.base_url = base_url
         self._client = http_client or httpx2.Client(base_url=base_url, timeout=timeout)
+        if _guard_origin not in self._client.event_hooks["request"]:
+            self._client.event_hooks["request"].append(_guard_origin)
         self._client.auth = auth
         self._client.headers.update(_default_headers())
         self._max_retries = max_retries
@@ -128,6 +138,7 @@ class Transport:
         path: str,
         *,
         params: Mapping[str, Any] | None = None,
+        idempotent: bool | None = None,
         headers: Mapping[str, str] | None = None,
         json_body: Any = None,  # noqa: ANN401 -- forwarded verbatim to httpx2.Client.request
         files: Any = None,  # noqa: ANN401 -- forwarded verbatim to httpx2.Client.request
@@ -135,8 +146,10 @@ class Transport:
     ) -> httpx2.Response:
         clean_params = drop_none(params)
         timeout = self._timeout_override if self._timeout_override is not None else httpx2.USE_CLIENT_DEFAULT
-        retryable_statuses = _retryable_statuses(method)
-        retryable_exceptions = _retryable_exceptions(method)
+        if idempotent is None:
+            idempotent = method in IDEMPOTENT_METHODS
+        retryable_statuses = RETRYABLE_STATUSES if idempotent else NON_IDEMPOTENT_RETRYABLE_STATUSES
+        retryable_exceptions = (httpx2.TransportError,) if idempotent else NON_IDEMPOTENT_RETRYABLE_EXCEPTIONS
         for attempt in range(self._max_retries + 1):
             try:
                 response = self._client.request(
@@ -148,6 +161,7 @@ class Transport:
                     data=data,
                     timeout=timeout,
                     headers=headers,
+                    extensions={_BASE_ORIGIN: self._client.base_url},
                 )
             except retryable_exceptions as exc:
                 if attempt == self._max_retries:
@@ -182,6 +196,8 @@ class AsyncTransport:
         if http_client is not None and not str(http_client.base_url):
             http_client.base_url = base_url
         self._client = http_client or httpx2.AsyncClient(base_url=base_url, timeout=timeout)
+        if _guard_async_origin not in self._client.event_hooks["request"]:
+            self._client.event_hooks["request"].append(_guard_async_origin)
         self._client.auth = auth
         self._client.headers.update(_default_headers())
         self._max_retries = max_retries
@@ -202,6 +218,7 @@ class AsyncTransport:
         path: str,
         *,
         params: Mapping[str, Any] | None = None,
+        idempotent: bool | None = None,
         headers: Mapping[str, str] | None = None,
         json_body: Any = None,  # noqa: ANN401 -- forwarded verbatim to httpx2.Client.request
         files: Any = None,  # noqa: ANN401 -- forwarded verbatim to httpx2.Client.request
@@ -209,8 +226,10 @@ class AsyncTransport:
     ) -> httpx2.Response:
         clean_params = drop_none(params)
         timeout = self._timeout_override if self._timeout_override is not None else httpx2.USE_CLIENT_DEFAULT
-        retryable_statuses = _retryable_statuses(method)
-        retryable_exceptions = _retryable_exceptions(method)
+        if idempotent is None:
+            idempotent = method in IDEMPOTENT_METHODS
+        retryable_statuses = RETRYABLE_STATUSES if idempotent else NON_IDEMPOTENT_RETRYABLE_STATUSES
+        retryable_exceptions = (httpx2.TransportError,) if idempotent else NON_IDEMPOTENT_RETRYABLE_EXCEPTIONS
         for attempt in range(self._max_retries + 1):
             try:
                 response = await self._client.request(
@@ -222,6 +241,7 @@ class AsyncTransport:
                     data=data,
                     timeout=timeout,
                     headers=headers,
+                    extensions={_BASE_ORIGIN: self._client.base_url},
                 )
             except retryable_exceptions as exc:
                 if attempt == self._max_retries:

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.3 (2026-12-03)
+
+- SDK: `ContactsRunRequest.include_public_emails` (default off, omitted unless set) also returns each delivered company's public role address (info@, sales@ ...) as `RunCompanyResponse.public_email`: free, unverified, not counted toward `max_companies` or `per_company`. Companies from a supplied domain list get it even with no delivered contact. The CSV export adds a row per such company with `email_status` `public`. It needs an API release that knows the field.
+- CLI: `discolike contacts run create --include-public-emails` sets the same field.
+- SDK: `ContactsRunRequest` no longer sends `include_linkedin_only` or `include_public_emails` as `null` when set to `None`; the API rejected that with a 422. `None` now means not set.
+- SDK: requires `authlib>=1.9.1`, so installs no longer resolve to authlib versions with known security advisories.
+- SDK: OAuth clients only pick up tokens rotated by another process for the same login.
+- SDK: `segment()` no longer retries after a read timeout or a 502/503/504, since each call starts a new task; it retries only connection errors and HTTP 429, like other task-creating calls.
+- SDK: Authenticated requests refuse redirects to another origin.
+- SDK: Credential and provider request representations hide API keys and OAuth tokens.
+- SDK: `wait()` on jobs and email jobs no longer sleeps past `max_wait`: the last sleep is cut to the time left, then one final status check.
+- SDK: Job status accepts arbitrary JSON values in cost metadata.
+- SDK: Unfollowed redirects raise an error, including when cancelling a job.
+- SDK: Automatic retries and `RateLimitError.retry_after` honor HTTP-date Retry-After headers.
+- SDK: Email job and batch results preserve server-provided fields in `to_dict()`.
+- CLI: `bulk` no longer retries a billed POST (contacts discover, exclusion lists) after an error where the request may have reached the server; it warns that the request may have run. Read-only calls keep their outage retries.
+- CLI: `bulk` keeps the rate-limit error and exit code 4 when its retries run out.
+- CLI: `bulk contacts` refuses to resume when the checkpoint records finished slices but the output CSV is missing or empty.
+- CLI: `append --csv` checks `--output` before calling the API: it refuses the input file and needs `--overwrite` to replace an existing file.
+- CLI: OAuth errors report `auth_invalid` with exit code 3.
+- CLI: `auth login` saves the credential after verification, so a token rotated during login is kept.
+- CLI: `segment --query-id` works on its own, without `--domain` or `--file`.
+
 ## 0.7.2 (2026-11-19)
 
 - SDK/CLI: `ContactsRunEventsParams.tail` (`discolike contacts run events --tail`) returns the newest page of a run's events instead of reading from `after`, so a finished or long run shows what happened last. Poll on with `after=next_cursor`. Omitted unless set; it needs an API release that knows the parameter.

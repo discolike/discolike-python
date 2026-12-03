@@ -44,7 +44,7 @@ class EnrichResource(SyncAPIResource):
     def segment(self, params: SegmentParams) -> Job:
         if not params.domains and not params.query_id:
             raise ValueError("one of domains or query_id is required")
-        response = self._transport.request("GET", "/segment", params=params.to_wire())
+        response = self._transport.request("GET", "/segment", params=params.to_wire(), idempotent=False)
         return Job(self._transport, task_family=FAMILY_SEGMENT, task_id=response.json()["task_id"])
 
     @api_route("POST", "/segment")
@@ -84,7 +84,7 @@ class AsyncEnrichResource(AsyncAPIResource):
     async def segment(self, params: SegmentParams) -> AsyncJob:
         if not params.domains and not params.query_id:
             raise ValueError("one of domains or query_id is required")
-        response = await self._transport.request("GET", "/segment", params=params.to_wire())
+        response = await self._transport.request("GET", "/segment", params=params.to_wire(), idempotent=False)
         return AsyncJob(self._transport, task_family=FAMILY_SEGMENT, task_id=response.json()["task_id"])
 
     @api_route("POST", "/segment")

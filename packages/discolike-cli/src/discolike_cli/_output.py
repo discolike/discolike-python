@@ -33,6 +33,7 @@ from discolike._models import DiscolikeModel
 P = ParamSpec("P")
 R = TypeVar("R")
 RequestT = TypeVar("RequestT", bound=pydantic.BaseModel)
+ErrorValue = TypeVar("ErrorValue")
 UNION_ORIGINS = (typing.Union, types.UnionType)
 
 EXIT_CODES: dict[type, int] = {
@@ -64,12 +65,16 @@ DEFAULT_ERROR_CODE = "error"
 AUTH_REQUIRED_CODE = "auth_required"
 
 
+def _mapped_error_value(exc: DiscolikeError, *, mapping: dict[type, ErrorValue], default: ErrorValue) -> ErrorValue:
+    return next((mapping[cls] for cls in type(exc).__mro__ if cls in mapping), default)
+
+
 def error_code(exc: DiscolikeError) -> str:
     # The SDK raises the same exception class both when no credential exists and when a stored
     # OAuth credential fails to refresh; only the former is "run `discolike auth login`" territory.
     if isinstance(exc, AuthenticationError) and str(exc) == NO_CREDENTIAL_MESSAGE:
         return AUTH_REQUIRED_CODE
-    return ERROR_CODES.get(type(exc), DEFAULT_ERROR_CODE)
+    return _mapped_error_value(exc, mapping=ERROR_CODES, default=DEFAULT_ERROR_CODE)
 
 
 class _JobStatusLike(Protocol):
@@ -142,7 +147,7 @@ def emit(data: Any, *, fmt: str | None = None) -> None:  # noqa: ANN401 -- accep
 
 
 def fail(exc: DiscolikeError) -> typer.Exit:
-    exit_code = EXIT_CODES.get(type(exc), DEFAULT_EXIT_CODE)
+    exit_code = _mapped_error_value(exc, mapping=EXIT_CODES, default=DEFAULT_EXIT_CODE)
     payload: dict[str, Any] = {
         "error": type(exc).__name__,
         "code": error_code(exc),

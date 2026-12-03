@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx2
+import pytest
 from typer.testing import CliRunner
 
 from discolike_cli.main import app
 from discolike_testkit import Handler
+from discolike_testkit import plain_output
 
 runner = CliRunner()
+ENRICHED_CSV = b"domain,industry\nacme.com,SAAS\n"
 
 
 def test_validate_icp_with_domain_options_posts_json(install_build_client: Callable[[Handler], None]) -> None:
@@ -131,26 +135,34 @@ def test_append_json_response_emits_list(tmp_path, install_build_client: Callabl
     assert json.loads(result.stdout) == [{"domain": "acme.com"}]
 
 
-def test_append_csv_response_writes_output_file(tmp_path, install_build_client: Callable[[Handler], None]) -> None:
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_append_csv_response_writes_output_file(
+    tmp_path: Path, install_build_client: Callable[[Handler], None], overwrite: bool
+) -> None:
     input_file = tmp_path / "domains.csv"
     input_file.write_text("domain\nacme.com\n")
     output_file = tmp_path / "enriched.csv"
+    if overwrite:
+        output_file.write_bytes(b"previous output\n")
 
     def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(200, content=b"domain,industry\nacme.com,SAAS\n", headers={"Content-Type": "text/csv"})
+        return httpx2.Response(200, content=ENRICHED_CSV, headers={"Content-Type": "text/csv"})
 
     install_build_client(handler)
-    result = runner.invoke(
-        app, ["append", str(input_file), "--dataset", "bizdata", "--csv", "--output", str(output_file)]
-    )
+    args = ["append", str(input_file), "--dataset", "bizdata", "--csv", "--output", str(output_file)]
+    if overwrite:
+        args.append("--overwrite")
+    result = runner.invoke(app, args)
     assert result.exit_code == 0, result.output
-    assert output_file.read_bytes() == b"domain,industry\nacme.com,SAAS\n"
+    assert output_file.read_bytes() == ENRICHED_CSV
     payload = json.loads(result.stdout)
     assert payload["written"] == str(output_file)
-    assert payload["bytes"] == len(b"domain,industry\nacme.com,SAAS\n")
+    assert payload["bytes"] == len(ENRICHED_CSV)
 
 
-def test_append_csv_response_without_output_exits_2(tmp_path, install_build_client: Callable[[Handler], None]) -> None:
+def test_append_csv_response_without_output_exits_2(
+    tmp_path: Path, install_build_client: Callable[[Handler], None], build_client_calls: list[dict[str, object]]
+) -> None:
     input_file = tmp_path / "domains.csv"
     input_file.write_text("domain\nacme.com\n")
 
@@ -160,6 +172,50 @@ def test_append_csv_response_without_output_exits_2(tmp_path, install_build_clie
     install_build_client(handler)
     result = runner.invoke(app, ["append", str(input_file), "--dataset", "bizdata", "--csv"])
     assert result.exit_code == 2
+    assert "output is required for CSV responses" in plain_output(result.stderr)
+    assert build_client_calls == []
+
+
+def test_append_csv_refuses_existing_output_before_submission(
+    tmp_path: Path, install_build_client: Callable[[Handler], None], build_client_calls: list[dict[str, object]]
+) -> None:
+    input_file = tmp_path / "domains.csv"
+    input_file.write_text("domain\nacme.com\n")
+    output_file = tmp_path / "enriched.csv"
+    output_file.write_text("keep this\n")
+    install_build_client(lambda request: httpx2.Response(200, content=ENRICHED_CSV))
+    result = runner.invoke(
+        app, ["append", str(input_file), "--dataset", "bizdata", "--csv", "--output", str(output_file)]
+    )
+    assert result.exit_code == 2
+    assert "exists. Pass" in plain_output(result.stderr)
+    assert output_file.read_text() == "keep this\n"
+    assert build_client_calls == []
+
+
+@pytest.mark.parametrize("alias", ["same-path", "symlink", "hardlink"])
+def test_append_csv_refuses_output_alias_of_input_even_with_overwrite(
+    tmp_path: Path,
+    install_build_client: Callable[[Handler], None],
+    build_client_calls: list[dict[str, object]],
+    alias: str,
+) -> None:
+    input_file = tmp_path / "domains.csv"
+    input_file.write_text("domain\nacme.com\n")
+    output_file = input_file if alias == "same-path" else tmp_path / "alias.csv"
+    if alias == "symlink":
+        output_file.symlink_to(input_file)
+    if alias == "hardlink":
+        output_file.hardlink_to(input_file)
+    install_build_client(lambda request: httpx2.Response(200, content=ENRICHED_CSV))
+    result = runner.invoke(
+        app,
+        ["append", str(input_file), "--dataset", "bizdata", "--csv", "--output", str(output_file), "--overwrite"],
+    )
+    assert result.exit_code == 2
+    assert "must differ from the input file" in plain_output(result.stderr)
+    assert input_file.read_text() == "domain\nacme.com\n"
+    assert build_client_calls == []
 
 
 def test_append_without_dataset_exits_2(tmp_path, install_build_client: Callable[[Handler], None]) -> None:
@@ -223,7 +279,7 @@ def test_segment_both_domain_and_file_exits_2(tmp_path, install_build_client: Ca
         return httpx2.Response(200, json={"task_id": "seg-3"})
 
     install_build_client(handler)
-    result = runner.invoke(app, ["segment", "--domain", "acme.com", "--file", str(domains_file)])
+    result = runner.invoke(app, ["segment", "--domain", "acme.com", "--file", str(domains_file), "--query-id", "q1"])
     assert result.exit_code == 2
 
 
@@ -234,6 +290,20 @@ def test_segment_neither_domain_nor_file_exits_2(install_build_client: Callable[
     install_build_client(handler)
     result = runner.invoke(app, ["segment"])
     assert result.exit_code == 2
+
+
+def test_segment_accepts_saved_queries_as_sole_source(install_build_client: Callable[[Handler], None]) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/v1/segment"
+        assert request.url.params.get_list("query_id") == ["q1", "q2"]
+        assert "domains" not in request.url.params
+        return httpx2.Response(200, json={"task_id": "seg-query"})
+
+    install_build_client(handler)
+    result = runner.invoke(app, ["segment", "--query-id", "q1", "--query-id", "q2"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["task_id"] == "seg-query"
 
 
 def test_append_forwards_query_id(tmp_path, install_build_client: Callable[[Handler], None]) -> None:
