@@ -16,6 +16,7 @@ import httpx2
 import pytest
 from typer.testing import CliRunner
 
+import discolike._auth as sdk_auth
 import discolike_cli.auth as auth_module
 from discolike._config import DEFAULT_BASE_URL
 from discolike._config import config_path
@@ -28,6 +29,7 @@ from discolike._credentials import OAuthClientRegistration
 from discolike._credentials import OAuthCredential
 from discolike._oauth import AuthServerMetadata
 from discolike._oauth import OAuthError
+from discolike._oauth import refresh
 from discolike_cli.main import app
 from discolike_testkit import Handler
 
@@ -45,6 +47,7 @@ CREDENTIAL = OAuthCredential(
     expires_at=1_800_000_000.0,
     client_id="client-1",
     token_endpoint=METADATA.token_endpoint,
+    login_session_id="login-1",
 )
 
 
@@ -181,13 +184,51 @@ def test_login_timeout_exits_1(
 
 
 def test_login_oauth_verify_failure_exits_3_and_saves_nothing(
-    provider: FakeProvider, install_build_client: Callable[[Handler], None]
+    provider: FakeProvider, install_build_client: Callable[[Handler], None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     install_build_client(_usage_unauthorized)
+    monkeypatch.setattr(sdk_auth, "refresh", lambda credential, **kwargs: credential)
     result = runner.invoke(app, ["auth", "login"])
     assert result.exit_code == 3
     assert load_credential() is None
     assert json.loads(result.stderr.splitlines()[-1])["error"] == "AuthenticationError"
+
+
+def test_login_saves_rotated_credential_after_verification_replays_401(
+    provider: FakeProvider, install_build_client: Callable[[Handler], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rotated = dataclasses.replace(
+        CREDENTIAL, access_token="at-2", refresh_token="rt-2", expires_at=CREDENTIAL.expires_at + 3600
+    )
+    usage_tokens: list[str] = []
+
+    def usage(request: httpx2.Request) -> httpx2.Response:
+        token = request.headers["Authorization"]
+        usage_tokens.append(token)
+        return _usage_ok(request) if token == "Bearer at-2" else _usage_unauthorized(request)
+
+    def token_endpoint(request: httpx2.Request) -> httpx2.Response:
+        assert str(request.url) == METADATA.token_endpoint
+        assert parse_qs(request.content.decode())["refresh_token"] == [CREDENTIAL.refresh_token]
+        return httpx2.Response(
+            200,
+            json={
+                "access_token": rotated.access_token,
+                "refresh_token": rotated.refresh_token,
+                "expires_at": rotated.expires_at,
+            },
+        )
+
+    def mock_refresh(credential: OAuthCredential, *, transport: httpx2.BaseTransport | None) -> OAuthCredential:
+        return refresh(credential, transport=httpx2.MockTransport(token_endpoint))
+
+    monkeypatch.setattr(sdk_auth, "refresh", mock_refresh)
+    install_build_client(usage)
+    result = runner.invoke(app, ["auth", "login"])
+    assert result.exit_code == 0, result.output
+    assert usage_tokens == ["Bearer at-1", "Bearer at-2"]
+    assert load_credential() == rotated
+    assert json.loads(result.stdout)["expires_at"] == "2027-01-15T09:00:00+00:00"
 
 
 def test_login_rejects_unknown_method(provider: FakeProvider) -> None:

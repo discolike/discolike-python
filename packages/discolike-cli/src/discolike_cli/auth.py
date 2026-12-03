@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 import httpx2
 import typer
 
+from discolike import Discolike
+from discolike._auth import DiscolikeAuth
 from discolike._config import AUTH_METHOD_API_KEY
 from discolike._config import AUTH_METHOD_OAUTH
 from discolike._config import DEFAULT_BASE_URL
@@ -97,13 +99,15 @@ def _global_key_source(ctx: typer.Context) -> str:
     return SOURCE_ENV if source is not None and source.name == "ENVIRONMENT" else SOURCE_OPTION
 
 
-def _verify(ctx: typer.Context, **kwargs: Any) -> None:  # noqa: ANN401 -- forwarded verbatim to build_client
+def _verify(ctx: typer.Context, **kwargs: Any) -> Discolike:  # noqa: ANN401 -- forwarded verbatim to build_client
     from discolike_cli.main import build_client
 
     base_url = ctx.obj.get("base_url")
     if base_url is not None:
         kwargs["base_url"] = base_url
-    build_client(**kwargs).account.usage()
+    client = build_client(**kwargs)
+    client.account.usage()
+    return client
 
 
 def _abort_login(message: str) -> NoReturn:
@@ -263,7 +267,11 @@ def login(
         _api_key_login(ctx, api_key=api_key)
         return
     credential = _oauth_login(ctx, open_browser=not no_browser, port=port)
-    _verify(ctx, auth=credential)
+    with _verify(ctx, auth=credential) as client:
+        auth = client._transport._client.auth
+        assert isinstance(auth, DiscolikeAuth)
+        credential = auth.credential
+        assert isinstance(credential, OAuthCredential)
     save_credential(credential)
     emit({"logged_in": True, "method": AUTH_METHOD_OAUTH, "expires_at": _iso(credential.expires_at)})
 

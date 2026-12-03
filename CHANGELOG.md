@@ -15,6 +15,13 @@
 - SDK: Unfollowed redirects raise an error, including when cancelling a job.
 - SDK: Automatic retries and `RateLimitError.retry_after` honor HTTP-date Retry-After headers.
 - SDK: Email job and batch results preserve server-provided fields in `to_dict()`.
+- CLI: `bulk` no longer retries a billed POST (contacts discover, exclusion lists) after an error where the request may have reached the server; it warns that the request may have run. Read-only calls keep their outage retries.
+- CLI: `bulk` keeps the rate-limit error and exit code 4 when its retries run out.
+- CLI: `bulk contacts` refuses to resume when the checkpoint records finished slices but the output CSV is missing or empty.
+- CLI: `append --csv` checks `--output` before calling the API: it refuses the input file and needs `--overwrite` to replace an existing file.
+- CLI: OAuth errors report `auth_invalid` with exit code 3.
+- CLI: `auth login` saves the credential after verification, so a token rotated during login is kept.
+- CLI: `segment --query-id` works on its own, without `--domain` or `--file`.
 
 ## 0.7.2 (2026-11-19)
 

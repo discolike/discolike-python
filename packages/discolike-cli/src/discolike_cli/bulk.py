@@ -19,10 +19,12 @@ from collections.abc import Iterator
 from typing import Any
 from typing import TypeVar
 
+import httpx2
 import pydantic
 import typer
 
 from discolike import Discolike
+from discolike._exceptions import APIConnectionError
 from discolike._exceptions import AuthenticationError
 from discolike._exceptions import DiscolikeError
 from discolike._exceptions import NotFoundError
@@ -69,6 +71,7 @@ CONTACT_COLUMNS = [
 COMPANIES_MANAGED = ("exclusion_query_id", "exclude_domain", "max_records", "offset")
 CONTACTS_MANAGED = ("domain", "max_records", "offset", "results_by_company", "max_companies")
 FATAL = (ValidationError, AuthenticationError, PlanAccessError, NotFoundError, pydantic.ValidationError)
+CONNECT_FAILURES = (httpx2.ConnectError, httpx2.ConnectTimeout)
 
 RATE_LIMIT_HELP = "Calls per minute to stay under for the paid endpoint (Pro is 10 on /discover and /contacts)."
 OVERWRITE_HELP = "Ignore an existing --out (and checkpoint) and start clean instead of resuming."
@@ -110,7 +113,11 @@ class _RateLimiter:
             time.sleep(60 - (now - self._calls[0]) + 0.05)
 
 
-def _call_with_retry(limiter: _RateLimiter, fn: Callable[[], T]) -> T:
+def _failed_before_send(err: DiscolikeError) -> bool:
+    return isinstance(err, APIConnectionError) and isinstance(err.__cause__, CONNECT_FAILURES)
+
+
+def _call_with_retry(limiter: _RateLimiter, fn: Callable[[], T], *, non_idempotent: bool = False) -> T:
     """The SDK transport already retries 429/5xx a few times; this layer survives longer outages."""
     for attempt in range(1, RETRY_ATTEMPTS + 1):
         limiter.acquire()
@@ -119,10 +126,16 @@ def _call_with_retry(limiter: _RateLimiter, fn: Callable[[], T]) -> T:
         except FATAL:
             raise
         except RateLimitError as err:
-            wait = min(RETRY_MAX_SECONDS, err.retry_after or RETRY_BASE_SECONDS * 2 ** (attempt - 1))
+            if attempt == RETRY_ATTEMPTS:
+                raise
+            delay = err.retry_after if err.retry_after is not None else RETRY_BASE_SECONDS * 2 ** (attempt - 1)
+            wait = min(RETRY_MAX_SECONDS, delay)
             _log(f"  rate limited, retrying in {wait:.0f}s ({attempt}/{RETRY_ATTEMPTS})")
             time.sleep(wait)
         except DiscolikeError as err:
+            if non_idempotent and not _failed_before_send(err):
+                _log(f"  {type(err).__name__}: {err} - the request may have run; check the result before retrying")
+                raise
             if attempt == RETRY_ATTEMPTS:
                 raise
             _log(f"  {type(err).__name__}: {err} - retry {attempt}/{RETRY_ATTEMPTS}")
@@ -222,7 +235,9 @@ def companies_command(
             domains, label = list(inline_excludes), f"{label}-tails"
             inline_excludes.clear()
         request = CreateExclusionListRequest(query_name=label, domains=domains)
-        result = _call_with_retry(limiter, functools.partial(client.queries.create_exclusion_list, request))
+        result = _call_with_retry(
+            limiter, functools.partial(client.queries.create_exclusion_list, request), non_idempotent=True
+        )
         exclusion_ids.append(str(result.query_id))
 
     if seen:
@@ -517,6 +532,11 @@ def contacts_command(
     done: set[int] = set()
     if checkpoint.exists():
         done = _read_checkpoint(checkpoint, fingerprint)
+        if done and (not out.is_file() or out.stat().st_size == 0):
+            raise typer.BadParameter(
+                f"{checkpoint} records completed slices, but {out} is missing or empty. "
+                "Restore the output CSV to resume."
+            )
         _log(f"resuming: {len(done)}/{len(slices)} slices already pulled")
     todo = [(index, batch) for index, batch in slices if index not in done]
     _log(f"{len(domains):,} companies | {len(slices)} slice(s) of {per_call} | {len(todo)} to run")
@@ -541,7 +561,9 @@ def contacts_command(
                     "max_records": max(MIN_RECORDS, min(MAX_RECORDS, len(batch) * per_company)),
                 },
             )
-            payload = _call_with_retry(limiter, functools.partial(client.contacts.discover, request)).to_dict()
+            payload = _call_with_retry(
+                limiter, functools.partial(client.contacts.discover, request), non_idempotent=True
+            ).to_dict()
             rows = [
                 _flatten(company, contact)
                 for company in (payload.get("results") or {}).values()

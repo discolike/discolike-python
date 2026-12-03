@@ -21,6 +21,9 @@ FORMAT_HELP = "Output format: json or table (table auto-selected on a TTY; falls
 WAIT_HELP = "Block until the job finishes, streaming progress to stderr."
 TIMEOUT_HELP = "Max seconds to wait with --wait."
 QUERY_ID_HELP = "Saved query ID whose domains are included alongside the file/--domain ones (repeatable)."
+SEGMENT_QUERY_ID_HELP = "Saved query ID to segment, optionally alongside --domain or --file (repeatable)."
+OUTPUT_EXISTS_MESSAGE = "--output already exists. Pass --overwrite to replace it."
+OUTPUT_REQUIRED_MESSAGE = "--output is required for CSV responses."
 INTEGRATION_ID_HELP = (
     "Integration ID to use for the validation, or 'native-icp' to score with DiscoLike's own "
     "ICP-fit model at no LLM cost (no LLM key and no web search on that run)."
@@ -84,6 +87,7 @@ def append_command(
         None, "--csv/--no-csv", help="Request the enriched rows as CSV (written via --output)."
     ),
     output: pathlib.Path | None = typer.Option(None, "--output", help="File to write a CSV response to."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing --output file."),
     fmt: str | None = typer.Option(None, "--format", help=FORMAT_HELP),
 ) -> None:
     """Enrich a CSV of domains with DiscoLike datasets."""
@@ -92,11 +96,24 @@ def append_command(
     request = build_request(
         AppendParams, _merge_params(None, dataset=dataset, domain_column=domain_column, query_id=query_id, csv=csv)
     )
+    if request.csv and output is None:
+        raise typer.BadParameter(OUTPUT_REQUIRED_MESSAGE)
+    if output is not None:
+        output_exists = output.exists()
+        if output.resolve() == file.resolve() or (output_exists and file.exists() and output.samefile(file)):
+            raise typer.BadParameter("--output must differ from the input file.")
+        if (output_exists or output.is_symlink()) and not overwrite:
+            raise typer.BadParameter(OUTPUT_EXISTS_MESSAGE)
+
     result = get_client(ctx).append(request, file=file)
     if isinstance(result, bytes):
         if output is None:
-            raise typer.BadParameter("--output is required when the response is CSV bytes")
-        output.write_bytes(result)
+            raise typer.BadParameter(OUTPUT_REQUIRED_MESSAGE)
+        try:
+            with output.open(mode="wb" if overwrite else "xb") as handle:
+                handle.write(result)
+        except FileExistsError as exc:
+            raise typer.BadParameter(OUTPUT_EXISTS_MESSAGE) from exc
         emit({"written": str(output), "bytes": len(result)})
         return
     emit(result, fmt=fmt)
@@ -108,7 +125,7 @@ def segment_command(
     domain: list[str] | None = typer.Option(None, "--domain", help="Domain to segment (repeatable)."),
     file: pathlib.Path | None = typer.Option(None, "--file", help="CSV of domains to segment (instead of --domain)."),
     domain_column: str | None = typer.Option(None, "--domain-column", help="Column in --file that holds domains."),
-    query_id: list[str] | None = typer.Option(None, "--query-id", help=QUERY_ID_HELP),
+    query_id: list[str] | None = typer.Option(None, "--query-id", help=SEGMENT_QUERY_ID_HELP),
     max_segments: int | None = typer.Option(None, "--max-segments", help="Maximum number of segments to produce."),
     wait: bool = typer.Option(False, "--wait", help=WAIT_HELP),
     timeout: float = typer.Option(DEFAULT_WAIT_TIMEOUT_SECONDS, "--timeout", help=TIMEOUT_HELP),
@@ -117,8 +134,10 @@ def segment_command(
     """Auto-segment a list of domains (async job)."""
     from discolike_cli.main import get_client
 
-    if (not domain) == (file is None):
-        raise typer.BadParameter("Provide exactly one of --domain or --file")
+    if domain and file is not None:
+        raise typer.BadParameter("--domain and --file are mutually exclusive")
+    if not domain and file is None and not query_id:
+        raise typer.BadParameter("Provide at least one of --domain, --file or --query-id")
 
     client = get_client(ctx)
     if file is not None:
@@ -128,9 +147,11 @@ def segment_command(
         )
         job = client.segment_file(request, file=file)
     else:
-        assert domain is not None
         request = build_request(
-            SegmentParams, _merge_params(None, domains=",".join(domain), query_id=query_id, max_segments=max_segments)
+            SegmentParams,
+            _merge_params(
+                None, domains=",".join(domain) if domain else None, query_id=query_id, max_segments=max_segments
+            ),
         )
         job = client.segment(request)
     run_job(job, wait=wait, timeout=timeout, fmt=fmt)
