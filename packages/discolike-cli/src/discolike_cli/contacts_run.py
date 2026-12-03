@@ -27,6 +27,10 @@ LINKEDIN_ONLY_HELP = (
     "Also deliver people whose email could not be verified, with their LinkedIn profile and no email, "
     "at 1 record each. They count toward max_companies."
 )
+PUBLIC_EMAILS_HELP = (
+    "Also return each delivered company's public role address (info@, sales@ ...), free and unverified. "
+    "Not counted toward max_companies or per_company."
+)
 GENERATION_HELP = "Generation of the companies run you are continuing; fetched when omitted."
 
 app = typer.Typer(help="Find and validate contacts automatically. Poll company progress and delivery totals.")
@@ -42,13 +46,22 @@ def create_command(
     include_linkedin_only: bool | None = typer.Option(
         None, "--include-linkedin-only/--no-include-linkedin-only", help=LINKEDIN_ONLY_HELP
     ),
+    include_public_emails: bool | None = typer.Option(
+        None, "--include-public-emails/--no-include-public-emails", help=PUBLIC_EMAILS_HELP
+    ),
 ) -> None:
     """Start a contacts run from a JSON request."""
     from discolike_cli.main import get_client
 
     request = build_request(
         ContactsRunRequest,
-        _merge_params(param, params_file, email_cap_usd=email_cap_usd, include_linkedin_only=include_linkedin_only),
+        _merge_params(
+            param,
+            params_file,
+            email_cap_usd=email_cap_usd,
+            include_linkedin_only=include_linkedin_only,
+            include_public_emails=include_public_emails,
+        ),
     )
     emit(get_client(ctx).contacts_run.create(request))
 

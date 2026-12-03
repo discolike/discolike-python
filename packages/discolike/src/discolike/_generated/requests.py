@@ -1569,7 +1569,7 @@ class DiscoverParams(DiscolikeRequest):
     min_digital_footprint: Annotated[
         int | None,
         Field(
-            description="Minimum digital footprint score (0-800). Default 25.",
+            description="Minimum digital footprint score (0-800). Default 25, or 0 when max_digital_footprint is below 25.",
             ge=0,
             le=800,
             title="Min Digital Footprint",
@@ -3352,6 +3352,13 @@ class ContactsRunRequest(DiscolikeRequest):
         Field(
             description="Also deliver people whose email could not be verified, without an email and with their LinkedIn profile, at 1 record each. They count toward max_companies and per_company.",
             title="Include Linkedin Only",
+        ),
+    ] = False
+    include_public_emails: Annotated[
+        bool | None,
+        Field(
+            description="Also return each delivered company's public role address (info@, sales@ ...) as a free, unverified line. Companies from a supplied domain list get it even with no delivered contact. Not counted toward max_companies or per_company.",
+            title="Include Public Emails",
         ),
     ] = False
     email_cap_usd: Annotated[
