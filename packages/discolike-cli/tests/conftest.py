@@ -34,6 +34,9 @@ def install_build_client(
     def _install(handler: Handler) -> None:
         def _factory(**kwargs: Any) -> Discolike:
             build_client_calls.append(kwargs)
+            if "auth" in kwargs:
+                http = httpx2.Client(transport=httpx2.MockTransport(handler))
+                return Discolike(http_client=http, **kwargs)
             return make_client(handler)
 
         monkeypatch.setattr(cli_main, "build_client", _factory)

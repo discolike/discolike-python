@@ -39,7 +39,15 @@ Top-level commands: `discover`, `count`, `match`, `extract`, `validate-icp`, `ap
 
 ### Contacts runs
 
-`discolike contacts run create --params-file run.json` starts a contacts run from a JSON request (`companies`, `people`, `relevance`, `per_company`, `max_contacts`, `auto_stop`, `find_missing`, `email_cap_usd`, `mode`). `get`, `list`, `continue` and `cancel` mirror the SDK. `wait RUN_ID` blocks until the run finishes or pauses after a step; `--follow` continues each step for you and stops before `find_emails` unless the run was created with a cap or you pass `--email-cap-usd`. `contacts search`, `count` and `generate` still work but print a deprecation line on stderr after their output: their endpoints sunset on 2026-12-31. `email find --suggested-email` verifies an address you already have before looking for the right one.
+A contacts run finds and validates contacts automatically, with no pause between steps:
+
+```bash
+discolike contacts run create --params-file run.json --email-cap-usd 20
+discolike contacts run wait RUN_ID
+discolike contacts run get RUN_ID --all-rows --format json
+```
+
+`run.json` holds the request: `companies` (`{"source": "prompt", "icp_text": ...}`, `{"source": "domains", "domains": [...]}` or `{"source": "lookalike", "persona_ids": [...]}`), `people.fit`, `relevance`, `max_companies`, `per_company`, `exclude_domains`, `exclude_query_ids` and `create_key`; `--param key=value` overrides a field. Set the spend cap on `create` with `--email-cap-usd`. `--include-linkedin-only` also delivers people whose email could not be verified, with their LinkedIn profile, at 1 record each. `--include-public-emails` adds each company's public role inbox (info@, sales@ ...), free and unverified; those are company addresses, not validated contacts. `wait RUN_ID` blocks until the run is done, failed or cancelled (`--timeout` stops local polling only). `list`, `events` and `cancel` mirror the SDK. `contacts search`, `count` and `generate` still work but print a deprecation line on stderr after their output: their endpoints sunset on 2026-12-31. `email find --suggested-email` verifies an address you already have before looking for the right one.
 
 ### Volume pulls
 

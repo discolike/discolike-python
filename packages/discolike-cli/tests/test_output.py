@@ -20,6 +20,7 @@ from discolike import RateLimitError
 from discolike import ServerError
 from discolike import ValidationError
 from discolike._config import NO_CREDENTIAL_MESSAGE
+from discolike._oauth import OAuthError
 from discolike.requests import DiscoverParams
 from discolike.requests import MatchCompanyParams
 from discolike.resources.discovery import Company
@@ -30,6 +31,18 @@ from discolike_cli._output import emit
 from discolike_cli._output import fail
 from discolike_cli._output import handle_errors
 from discolike_cli._output import run_job
+
+
+def test_oauth_error_inherits_auth_invalid_code_and_exit_status(capsys: pytest.CaptureFixture[str]) -> None:
+    error = OAuthError("authorization code expired", error="invalid_grant", status_code=400)
+    assert fail(error).exit_code == 3
+    assert json.loads(capsys.readouterr().err) == {
+        "error": "OAuthError",
+        "code": "auth_invalid",
+        "message": "authorization code expired",
+        "status_code": 400,
+        "exit_code": 3,
+    }
 
 
 def test_emit_dict_prints_json(capsys: pytest.CaptureFixture[str]) -> None:

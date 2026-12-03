@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from uuid import uuid4
 
 import httpx2
 from authlib.common.security import generate_token
@@ -117,6 +118,7 @@ def _credential_from_token(
     token_endpoint: str,
     resource: str | None,
     fallback_refresh_token: str | None,
+    login_session_id: str | None,
 ) -> OAuthCredential:
     # Exceptions raised here may be logged by SDK consumers; never attach live tokens to them.
     safe_payload = {key: value for key, value in token.items() if key not in TOKEN_KEYS}
@@ -128,6 +130,7 @@ def _credential_from_token(
     if "expires_at" not in token:
         raise AuthenticationError("OAuth server response is missing `expires_in`", payload=safe_payload)
     return OAuthCredential(
+        login_session_id=login_session_id,
         access_token=str(token["access_token"]),
         refresh_token=str(refresh_token),
         expires_at=float(token["expires_at"]),
@@ -197,6 +200,7 @@ def exchange_code(
         token_endpoint=metadata.token_endpoint,
         resource=resource,
         fallback_refresh_token=None,
+        login_session_id=uuid4().hex,
     )
 
 
@@ -213,6 +217,7 @@ def refresh(
             token_endpoint=credential.token_endpoint,
             resource=credential.resource,
             fallback_refresh_token=credential.refresh_token,
+            login_session_id=credential.login_session_id,
         )
     except AuthenticationError as exc:
         raise AuthenticationError(SESSION_EXPIRED_MESSAGE, status_code=exc.status_code, payload=exc.payload) from exc
@@ -230,6 +235,7 @@ async def refresh_async(
             token_endpoint=credential.token_endpoint,
             resource=credential.resource,
             fallback_refresh_token=credential.refresh_token,
+            login_session_id=credential.login_session_id,
         )
     except AuthenticationError as exc:
         raise AuthenticationError(SESSION_EXPIRED_MESSAGE, status_code=exc.status_code, payload=exc.payload) from exc

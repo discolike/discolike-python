@@ -98,23 +98,12 @@ def _decode_job_result(kind: EmailKind, item: dict[str, Any]) -> EmailJobResult:
     server_kind = item.get("kind")
     if server_kind in ("find", "verify"):
         kind = server_kind
-    return EmailJobResult(
-        job_id=item.get("job_id"),
-        status=item.get("status"),
-        result=_decode_output(kind, item.get("result")),
-        error=item.get("error"),
-        outcome=item.get("outcome"),
-        email=item.get("email"),
-    )
+    return EmailJobResult.model_validate({**item, "result": _decode_output(kind, item.get("result"))})
 
 
 def _decode_batch_results(kind: EmailKind, raw: dict[str, Any]) -> EmailBatchResults:
-    return EmailBatchResults(
-        batch_id=raw.get("batch_id"),
-        total=raw.get("total"),
-        completed=raw.get("completed"),
-        failed=raw.get("failed"),
-        results=[_decode_job_result(kind, item) for item in raw.get("results", [])],
+    return EmailBatchResults.model_validate(
+        {**raw, "results": [_decode_job_result(kind, item) for item in raw.get("results", [])]}
     )
 
 
@@ -162,9 +151,10 @@ class EmailJob:
                 if current.result is None:
                     raise JobFailedError(f"email {self.kind} job completed without a result", payload=current.to_dict())
                 return current.result
-            if time.monotonic() >= deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise _timeout_error("Email job", self.job_id, max_wait)
-            time.sleep(poll_interval)
+            time.sleep(min(poll_interval, remaining))
 
 
 class AsyncEmailJob:
@@ -198,9 +188,10 @@ class AsyncEmailJob:
                 if current.result is None:
                     raise JobFailedError(f"email {self.kind} job completed without a result", payload=current.to_dict())
                 return current.result
-            if time.monotonic() >= deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise _timeout_error("Email job", self.job_id, max_wait)
-            await asyncio.sleep(poll_interval)
+            await asyncio.sleep(min(poll_interval, remaining))
 
 
 class EmailBatch:
@@ -227,9 +218,10 @@ class EmailBatch:
                 on_poll(parsed)
             if _batch_is_done(raw):
                 return parsed
-            if time.monotonic() >= deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise _timeout_error("Email batch", self.batch_id, max_wait)
-            time.sleep(poll_interval)
+            time.sleep(min(poll_interval, remaining))
 
 
 class AsyncEmailBatch:
@@ -257,6 +249,7 @@ class AsyncEmailBatch:
                 on_poll(parsed)
             if _batch_is_done(raw):
                 return parsed
-            if time.monotonic() >= deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise _timeout_error("Email batch", self.batch_id, max_wait)
-            await asyncio.sleep(poll_interval)
+            await asyncio.sleep(min(poll_interval, remaining))

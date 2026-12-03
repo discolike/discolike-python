@@ -16,9 +16,12 @@ TOKEN_ENDPOINT = "https://auth.test/oauth/2.1/token"
 ONE_HOUR = 3600.0
 
 
-def make_oauth(*, expires_in: float = ONE_HOUR, access_token: str = "at-1") -> OAuthCredential:
+def make_oauth(
+    *, expires_in: float = ONE_HOUR, access_token: str = "at-1", session: str | None = "first"
+) -> OAuthCredential:
     return OAuthCredential(
         access_token=access_token,
+        login_session_id=session,
         refresh_token="rt-1",
         expires_at=time.time() + expires_in,
         client_id="client-1",
@@ -243,4 +246,35 @@ async def test_async_reload_adopts_credential_rotated_by_another_process() -> No
         response = await client.get("/usage")
     assert response.status_code == 200
     assert server.token_calls == []
+    assert server.bearers == ["Bearer at-other"]
+
+
+@pytest.mark.parametrize("active_session", ["first", None])
+def test_reload_keeps_original_login(active_session: str | None) -> None:
+    server = Server(valid_tokens={"at-other"})
+    updates: list[OAuthCredential] = []
+    stored = make_oauth(access_token="at-other", session="other")
+    active = make_oauth(expires_in=0, session=active_session)
+    auth = DiscolikeAuth(active, reload=lambda: stored, on_update=updates.append)
+    with sync_client(auth, server) as client:
+        assert client.get("/usage").is_success
+    assert server.bearers == ["Bearer at-refreshed-1"]
+    assert updates == []
+    assert isinstance(auth.credential, OAuthCredential)
+    assert auth.credential.login_session_id == active.login_session_id
+
+
+def test_credentials_hide_secrets() -> None:
+    credential = make_oauth()
+    assert "at-1" not in repr(credential)
+    assert "rt-1" not in repr(credential)
+    assert "dk-1" not in repr(ApiKeyCredential(api_key="dk-1"))
+
+
+def test_reload_adopts_legacy_rotation_for_legacy_login() -> None:
+    server = Server(valid_tokens={"at-other"})
+    stored = make_oauth(access_token="at-other", session=None)
+    auth = DiscolikeAuth(make_oauth(expires_in=0, session=None), reload=lambda: stored)
+    with sync_client(auth, server) as client:
+        assert client.get("/usage").is_success
     assert server.bearers == ["Bearer at-other"]

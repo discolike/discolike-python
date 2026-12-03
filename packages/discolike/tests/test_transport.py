@@ -6,6 +6,7 @@ import pytest
 
 import discolike._transport as transport_module
 from discolike import APIConnectionError
+from discolike import DiscolikeError
 from discolike import RateLimitError
 from discolike._transport import AsyncTransport
 from discolike._transport import Transport
@@ -385,3 +386,30 @@ def test_deprecation_normalizes_identifiers_and_query_strings(paths) -> None:
     transport.close()
     assert len(caught) == 2
     assert len({str(warning.message) for warning in caught}) == 1
+
+
+def test_cross_origin_redirect_refused() -> None:
+    seen: list[httpx2.URL] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request.url)
+        return httpx2.Response(302, headers={"Location": "https://other.test/redirected"})
+
+    base = "https://api.test"
+    with httpx2.Client(transport=httpx2.MockTransport(handler), base_url=base, follow_redirects=True) as client:
+        transport = Transport(api_key_auth("key"), base_url=base, timeout=5, max_retries=2, http_client=client)
+        with pytest.raises(DiscolikeError, match="origin"):
+            transport.request("GET", "/usage")
+    assert seen == [httpx2.URL(base + "/usage")]
+
+
+def test_http_date_retry_after(monkeypatch: pytest.MonkeyPatch, no_sleep: list[float]) -> None:
+    monkeypatch.setattr(transport_module.time, "time", lambda: 100.0)
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(429, headers={"Retry-After": "Thu, 01 Jan 1970 00:02:00 GMT"})
+
+    with pytest.raises(RateLimitError) as caught:
+        make_transport(handler).request("GET", "/usage")
+    assert caught.value.retry_after == 20
+    assert no_sleep == [20, 20]
