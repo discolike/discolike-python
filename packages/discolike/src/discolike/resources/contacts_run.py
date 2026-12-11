@@ -60,18 +60,24 @@ class ContactsRunRow(DiscolikeModel):
     floor: bool = False
     not_fit: bool = False
     email: str | None = None
-    email_status: Literal["Validated", "Validated (catch-all resolved)", "LinkedIn"] | str | None = None
+    email_status: Literal["Validated", "Validated (catch-all resolved)", "LinkedIn", "Unverified"] | str | None = None
     email_state: Literal["checking", "queued", "skipped"] | str | None = None
 
 
 class RunCompanyResponse(DiscolikeModel):
     company: dict[str, Any] = Field(default_factory=dict)
     domain: str
-    status: Literal["pending", "finding_people", "finding_emails", "validated", "skipped", "cancelled", "failed"] | str
+    status: (
+        Literal[
+            "pending", "finding_people", "finding_emails", "validated", "delivered", "skipped", "cancelled", "failed"
+        ]
+        | str
+    )
     people_reviewed: int = 0
     mailboxes_checked: int = 0
     validated_contacts: int = 0
     linkedin_contacts: int = 0
+    unverified_contacts: int | None = None
     public_email: str | None = None
     contacts: list[ContactsRunRow] = Field(default_factory=list)
 
@@ -82,6 +88,7 @@ class ContactsRunSummary(DiscolikeModel):
     companies_delivered: int = 0
     validated_contacts: int = 0
     linkedin_contacts: int = 0
+    unverified_contacts: int | None = None
     spent_usd: Decimal = Decimal(0)
 
 
