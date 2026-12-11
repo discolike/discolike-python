@@ -243,3 +243,34 @@ def test_run_insufficient_balance(install_build_client: Callable[[Handler], None
     error = json.loads(result.stderr)
     assert error["code"] == "insufficient_balance"
     assert error["max_affordable_records"] == 2
+
+
+def test_run_create_param_sets_mode_and_include_unvalidated(
+    install_build_client: Callable[[Handler], None], tmp_path: pathlib.Path
+) -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        bodies.append(json.loads(request.content))
+        return httpx2.Response(202, json=run_payload(status="running"))
+
+    install_build_client(handler)
+    params_file = tmp_path / "run.json"
+    params_file.write_text(json.dumps({"companies": {"source": "domains", "domains": ["acme.com"]}}))
+    result = runner.invoke(
+        app,
+        [
+            "contacts",
+            "run",
+            "create",
+            "--params-file",
+            str(params_file),
+            "--param",
+            "mode=contacts",
+            "--param",
+            "include_unvalidated=true",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert bodies[0]["mode"] == "contacts"
+    assert bodies[0]["include_unvalidated"] is True

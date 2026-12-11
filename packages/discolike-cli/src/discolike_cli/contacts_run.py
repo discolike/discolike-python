@@ -21,11 +21,11 @@ PARAMS_FILE_HELP = (
     "JSON object with the run request: companies (source prompt, domains or lookalike), relevance, "
     "people.fit, max_companies, per_company, email_cap_usd, exclusions and create_key. --param and flags override its values."
 )
-PARAM_HELP = "Extra key=value body field (repeatable)."
+PARAM_HELP = "Extra key=value body field (repeatable), e.g. mode=contacts or include_unvalidated=true."
 EMAIL_CAP_HELP = "Maximum USD to spend on validated delivery; omit for no cap."
 LINKEDIN_ONLY_HELP = (
     "Also deliver people whose email could not be verified, with their LinkedIn profile and no email, "
-    "at 1 record each. They count toward max_companies."
+    "free on subscriptions, 1 record each on pay as you go. They count toward max_companies."
 )
 PUBLIC_EMAILS_HELP = (
     "Also return each delivered company's public role address (info@, sales@ ...), free and unverified. "
