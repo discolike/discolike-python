@@ -3362,7 +3362,7 @@ class ContactsRunRequest(DiscolikeRequest):
     include_public_emails: Annotated[
         bool | None,
         Field(
-            description="Also return each delivered company's public role address (info@, sales@ ...) as a free, unverified line. Companies from a supplied domain list get it even with no delivered contact. Not counted toward max_companies or per_company.",
+            description="Also return each delivered company's public role address (info@, sales@ ...), or its free-mail address (companyname@gmail.com) when it has none, as a free, unverified line. Companies from a supplied domain list get it even with no delivered contact. Not counted toward max_companies or per_company.",
             title="Include Public Emails",
         ),
     ] = False
