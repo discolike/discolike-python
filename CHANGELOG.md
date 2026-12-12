@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-12)
 
 - The Digital Footprint score returns four headline signals (years active, currently active, organization validated, redirects off the domain) in place of the previous formula terms. The CLI prints only the fields the server returns.
 
