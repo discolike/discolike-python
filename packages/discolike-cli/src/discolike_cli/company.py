@@ -49,10 +49,8 @@ def score(
     """Company score for a domain."""
     from discolike_cli.main import get_client
 
-    emit(
-        get_client(ctx).companies.score(build_request(CompaniesScoreParams, _merge_params(None, domain=domain))),
-        fmt=fmt,
-    )
+    result = get_client(ctx).companies.score(build_request(CompaniesScoreParams, _merge_params(None, domain=domain)))
+    emit(result.model_dump(mode="json", exclude_unset=True), fmt=fmt)
 
 
 @app.command()

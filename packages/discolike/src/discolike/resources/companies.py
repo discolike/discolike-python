@@ -65,11 +65,10 @@ class BizData(CompanyProfile):
 
 
 class ScoreParameters(DiscolikeModel):
-    base_score: float | None = None
-    recency_multiplier: float | None = None
-    growth_boost: float | None = None
-    lookback_360: int | None = None
-    lookback_720: int | None = None
+    years_active: int | None = None
+    active: bool | None = None
+    organization_validated: bool | None = None
+    redirects_off_domain: bool | None = None
 
 
 class Score(DiscolikeModel):
