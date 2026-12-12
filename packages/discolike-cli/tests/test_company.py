@@ -40,6 +40,30 @@ def test_company_subcommands_route_to_expected_path(
 
 
 @pytest.mark.parametrize(
+    "parameters",
+    [
+        {"base_score": 401.6, "expiration_penalty": 1.0},
+        {
+            "years_active": 16,
+            "active": True,
+            "organization_validated": False,
+            "redirects_off_domain": True,
+        },
+    ],
+)
+def test_company_score_emits_server_components(
+    parameters: dict[str, bool | float | int], install_build_client: Callable[[Handler], None]
+) -> None:
+    payload = {"domain": "acme.com", "score": 412, "first_event": "2001-05-01", "parameters": parameters}
+    install_build_client(lambda request: httpx2.Response(200, json=payload))
+
+    result = runner.invoke(app, ["company", "score", "acme.com", "--format", "json"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == payload
+
+
+@pytest.mark.parametrize(
     ("args", "expected_path"),
     [
         (["company", "redirects", "acme.com"], "/v1/redirects"),

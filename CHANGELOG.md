@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Digital Footprint score returns four headline signals (years active, currently active, organization validated, redirects off the domain) in place of the previous formula terms. The CLI prints only the fields the server returns.
+
 ## 0.7.3 (2026-12-03)
 
 - SDK: `ContactsRunRequest.include_public_emails` (default off, omitted unless set) also returns each delivered company's public role address (info@, sales@ ...) as `RunCompanyResponse.public_email`: free, unverified, not counted toward `max_companies` or `per_company`. Companies from a supplied domain list get it even with no delivered contact. The CSV export adds a row per such company with `email_status` `public`. It needs an API release that knows the field.
