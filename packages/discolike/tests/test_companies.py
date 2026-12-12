@@ -95,6 +95,26 @@ async def test_companies_list_methods_async(
     assert result[0].linked_domain == "acme.io"
 
 
+def test_score_parses_v2_components(make_client: ClientFactory) -> None:
+    components = {
+        "years_active": 16,
+        "active": True,
+        "organization_validated": False,
+        "redirects_off_domain": True,
+    }
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"domain": "acme.com", "score": 412, "parameters": components})
+
+    with make_client(handler) as client:
+        result = client.companies.score(CompaniesScoreParams(domain="acme.com"))
+
+    assert result.parameters is not None
+    assert result.parameters.model_dump(exclude_unset=True) == components
+    assert result.parameters.model_extra == {}
+    assert result.parameters.organization_validated is False
+
+
 def test_extract_parses_text_and_language(make_client: ClientFactory) -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, json={"text": "Acme makes widgets."})
