@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.1 (2026-12-13)
 
 - SDK: `ContactsRunRequest.mode` (`"contacts"` or `"validate"`) and `include_unvalidated` (both omitted unless set) choose whether a run validates emails and whether it also delivers fit contacts whose email was not validated. Rows can have `email_status` `"Unverified"`, companies can have status `"delivered"`, and companies and the run summary gain an optional `unverified_contacts` count. They need an API release that knows the fields.
 
