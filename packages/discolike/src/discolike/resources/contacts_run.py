@@ -136,6 +136,7 @@ class ContactsRun(DiscolikeModel):
     error: str | None = None
     companies: list[RunCompanyResponse] = Field(default_factory=list)
     companies_total: int = 0
+    companies_revision: str | None = None
     summary: ContactsRunSummary | None = None
     input: dict[str, Any] = Field(default_factory=dict)
     id: str

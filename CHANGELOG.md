@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.8.1 (2026-12-13)
+## 0.8.1 (2026-12-16)
 
 - SDK: `ContactsRunRequest.mode` (`"contacts"` or `"validate"`) and `include_unvalidated` (both omitted unless set) choose whether a run validates emails and whether it also delivers fit contacts whose email was not validated. Rows can have `email_status` `"Unverified"`, companies can have status `"delivered"`, and companies and the run summary gain an optional `unverified_contacts` count. They need an API release that knows the fields. With that release `include_unvalidated` is on by default; set it to `False` for validated contacts only.
+- SDK: `ContactsRunGetParams.include_unfit` (omitted unless set) also returns the people who failed the fit check, with the reason and no email, at no charge. `ContactsRun.companies_revision` changes when the order of a run's companies does; restart paging if it differs between pages.
+- CLI: `discolike contacts run get --include-unfit` sets the same field.
 - CLI: `contacts run create --help` says LinkedIn contacts cost 1 record each on every plan.
 
 ## 0.8.0 (2026-12-12)

@@ -277,3 +277,10 @@ class ContactsRunListParams(DiscolikeRequest):
 class ContactsRunGetParams(DiscolikeRequest):
     rows_offset: Annotated[int | None, Field(ge=0, title="Rows Offset")] = 0
     rows_limit: Annotated[int | None, Field(ge=1, le=1000, title="Rows Limit")] = 100
+    include_unfit: Annotated[
+        bool | None,
+        Field(
+            description="Also return people who failed the fit check, with the reason and no email. Not billed.",
+            title="Include Unfit",
+        ),
+    ] = None

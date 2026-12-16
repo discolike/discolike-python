@@ -68,6 +68,7 @@ def test_create_wire_and_open_response(make_client: ClientFactory) -> None:
                     }
                 ],
                 companies_total=1,
+                companies_revision="r1",
                 summary={"companies_delivered": 1, "validated_contacts": 1, "spent_usd": "0.10"},
                 future=True,
             ),
@@ -82,6 +83,7 @@ def test_create_wire_and_open_response(make_client: ClientFactory) -> None:
     assert run.companies[0].contacts[0].email_status == "Validated (catch-all resolved)"
     assert run.summary is not None
     assert run.summary.spent_usd == Decimal("0.10")
+    assert run.companies_revision == "r1"
     assert run.model_extra == {"future": True}
     assert run.companies[0].model_extra == {"future": True}
 
@@ -134,13 +136,13 @@ def test_live_routes(make_client: ClientFactory) -> None:
         return httpx2.Response(200, json=[run_payload()] if req.url.path == "/v1/contacts/run" else run_payload())
 
     with make_client(handler) as client:
-        client.contacts_run.get(RUN_ID, ContactsRunGetParams(rows_offset=2, rows_limit=3))
+        client.contacts_run.get(RUN_ID, ContactsRunGetParams(rows_offset=2, rows_limit=3, include_unfit=True))
         client.contacts_run.list(ContactsRunListParams(limit=5))
         client.contacts_run.cancel(RUN_ID)
         client.contacts_run.continue_(RUN_ID, ContinueRunRequest(generation=2, redo=True))
         assert client.contacts_run.events(RUN_ID, ContactsRunEventsParams(after=4, limit=10)).next_cursor == 5
     assert seen == [
-        ("GET", RUN_PATH, {"rows_offset": "2", "rows_limit": "3"}),
+        ("GET", RUN_PATH, {"rows_offset": "2", "rows_limit": "3", "include_unfit": "true"}),
         ("GET", "/v1/contacts/run", {"limit": "5"}),
         ("POST", RUN_PATH + "/cancel", {}),
         ("POST", RUN_PATH + "/continue", {"generation": 2, "redo": True}),
