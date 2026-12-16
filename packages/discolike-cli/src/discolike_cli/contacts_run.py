@@ -21,7 +21,7 @@ PARAMS_FILE_HELP = (
     "JSON object with the run request: companies (source prompt, domains or lookalike), relevance, "
     "people.fit, max_companies, per_company, email_cap_usd, exclusions and create_key. --param and flags override its values."
 )
-PARAM_HELP = "Extra key=value body field (repeatable)."
+PARAM_HELP = "Extra key=value body field (repeatable), e.g. mode=contacts or include_unvalidated=false."
 EMAIL_CAP_HELP = "Maximum USD to spend on validated delivery; omit for no cap."
 LINKEDIN_ONLY_HELP = (
     "Also deliver people whose email could not be verified, with their LinkedIn profile and no email, "
@@ -92,6 +92,11 @@ def get_command(
     rows_limit: int | None = typer.Option(
         None, help="Company domains per page for contacts runs (default 100, maximum 1000)."
     ),
+    include_unfit: bool | None = typer.Option(
+        None,
+        "--include-unfit",
+        help="Also show people who failed the fit check, with the reason and no email. Not billed. Ignored by --all-rows.",
+    ),
     all_rows: bool = typer.Option(False, "--all-rows", help="Print every row of the run as a list instead."),
     fmt: str | None = typer.Option(None, "--format", help=FORMAT_HELP),
 ) -> None:
@@ -102,7 +107,10 @@ def get_command(
     if all_rows:
         emit(client.contacts_run.rows(run_id), fmt=fmt)
         return
-    params = build_request(ContactsRunGetParams, _merge_params(None, rows_offset=rows_offset, rows_limit=rows_limit))
+    params = build_request(
+        ContactsRunGetParams,
+        _merge_params(None, rows_offset=rows_offset, rows_limit=rows_limit, include_unfit=include_unfit),
+    )
     emit(client.contacts_run.get(run_id, params))
 
 

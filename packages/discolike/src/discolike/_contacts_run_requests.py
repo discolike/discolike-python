@@ -233,7 +233,7 @@ class PromptCompanies(DiscolikeRequest):
     filters: PromptCompanyFilters = Field(default_factory=PromptCompanyFilters)
 
 
-NON_NULL_FLAGS = ("include_linkedin_only", "include_public_emails")
+NON_NULL_FLAGS = ("include_linkedin_only", "include_public_emails", "include_unvalidated", "mode")
 
 
 class ContactsRunRequest(DiscolikeRequest):
@@ -247,6 +247,8 @@ class ContactsRunRequest(DiscolikeRequest):
     email_cap_usd: Decimal | None = Field(default=None, ge=0)
     include_linkedin_only: bool | None = None
     include_public_emails: bool | None = None
+    mode: Literal["contacts", "validate"] | None = None
+    include_unvalidated: bool | None = None
     exclude_query_ids: list[str] = Field(default_factory=list, max_length=20)
     exclude_domains: list[str] = Field(default_factory=list, max_length=100)
     create_key: str | None = None
@@ -275,3 +277,10 @@ class ContactsRunListParams(DiscolikeRequest):
 class ContactsRunGetParams(DiscolikeRequest):
     rows_offset: Annotated[int | None, Field(ge=0, title="Rows Offset")] = 0
     rows_limit: Annotated[int | None, Field(ge=1, le=1000, title="Rows Limit")] = 100
+    include_unfit: Annotated[
+        bool | None,
+        Field(
+            description="Also return people who failed the fit check, with the reason and no email. Not billed.",
+            title="Include Unfit",
+        ),
+    ] = None

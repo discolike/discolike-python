@@ -1233,7 +1233,11 @@ class ContactGenerateRequest(DiscolikeRequest):
 class EmailCapUsd(RootModel[float]):
     root: Annotated[
         float,
-        Field(description="Maximum delivery spend in USD.", ge=0.0, title="Email Cap Usd"),
+        Field(
+            description="Maximum delivery spend for the run, in USD.",
+            ge=0.0,
+            title="Email Cap Usd",
+        ),
     ]
 
 
@@ -1245,6 +1249,13 @@ class ContactsRunListParams(DiscolikeRequest):
 class ContactsRunGetParams(DiscolikeRequest):
     rows_offset: Annotated[int | None, Field(ge=0, title="Rows Offset")] = 0
     rows_limit: Annotated[int | None, Field(ge=1, le=1000, title="Rows Limit")] = 100
+    include_unfit: Annotated[
+        bool | None,
+        Field(
+            description="Also return people who failed the fit check (title did not match, or below the relevance setting), with name, title, company, LinkedIn and the reason, never an email. Not billed. People who fit but were not delivered are never included. Defaults to false: delivered contacts and contacts still being checked only.",
+            title="Include Unfit",
+        ),
+    ] = False
 
 
 class ContinueRunRequest(DiscolikeRequest):
@@ -3337,7 +3348,7 @@ class ContactsRunRequest(DiscolikeRequest):
     max_companies: Annotated[
         int | None,
         Field(
-            description="Target companies delivering at least one validated contact, or LinkedIn contact when include_linkedin_only is set.",
+            description="Target companies delivering at least one contact: validated, LinkedIn when include_linkedin_only is set, or unverified in contacts mode or when include_unvalidated is set.",
             ge=1,
             le=10000,
             title="Max Companies",
@@ -3346,16 +3357,30 @@ class ContactsRunRequest(DiscolikeRequest):
     per_company: Annotated[
         int | None,
         Field(
-            description="Maximum validated contacts per company, LinkedIn contacts included when include_linkedin_only is set.",
+            description="Maximum contacts per company: validated, plus LinkedIn contacts when include_linkedin_only is set and unverified contacts in contacts mode or when include_unvalidated is set.",
             ge=1,
             le=50,
             title="Per Company",
         ),
     ] = 10
+    mode: Annotated[
+        Literal["contacts", "validate"] | None,
+        Field(
+            description="'contacts' delivers fit contacts without email validation; 'validate' verifies each email and delivers validated contacts.",
+            title="Mode",
+        ),
+    ] = "validate"
+    include_unvalidated: Annotated[
+        bool | None,
+        Field(
+            description="In validate mode, also deliver fit contacts whose email was not validated, labelled Unverified. Set to false for validated contacts only. Implied in contacts mode.",
+            title="Include Unvalidated",
+        ),
+    ] = True
     include_linkedin_only: Annotated[
         bool | None,
         Field(
-            description="Also deliver people whose email could not be verified, without an email and with their LinkedIn profile, at 1 record each. They count toward max_companies and per_company.",
+            description="Also deliver people whose email could not be verified, without an email and with their LinkedIn profile, at 1 record each. They count toward max_companies and per_company. Ignored in contacts mode, which delivers these people as unverified contacts.",
             title="Include Linkedin Only",
         ),
     ] = False
@@ -3368,7 +3393,10 @@ class ContactsRunRequest(DiscolikeRequest):
     ] = False
     email_cap_usd: Annotated[
         EmailCapUsd | str | None,
-        Field(description="Maximum delivery spend in USD.", title="Email Cap Usd"),
+        Field(
+            description="Maximum delivery spend for the run, in USD.",
+            title="Email Cap Usd",
+        ),
     ] = None
     exclude_query_ids: Annotated[list[str] | None, Field(max_length=20, title="Exclude Query Ids")] = None
     exclude_domains: Annotated[list[str] | None, Field(max_length=100, title="Exclude Domains")] = None

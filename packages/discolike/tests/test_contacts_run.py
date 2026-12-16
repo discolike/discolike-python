@@ -68,6 +68,7 @@ def test_create_wire_and_open_response(make_client: ClientFactory) -> None:
                     }
                 ],
                 companies_total=1,
+                companies_revision="r1",
                 summary={"companies_delivered": 1, "validated_contacts": 1, "spent_usd": "0.10"},
                 future=True,
             ),
@@ -82,6 +83,7 @@ def test_create_wire_and_open_response(make_client: ClientFactory) -> None:
     assert run.companies[0].contacts[0].email_status == "Validated (catch-all resolved)"
     assert run.summary is not None
     assert run.summary.spent_usd == Decimal("0.10")
+    assert run.companies_revision == "r1"
     assert run.model_extra == {"future": True}
     assert run.companies[0].model_extra == {"future": True}
 
@@ -134,13 +136,13 @@ def test_live_routes(make_client: ClientFactory) -> None:
         return httpx2.Response(200, json=[run_payload()] if req.url.path == "/v1/contacts/run" else run_payload())
 
     with make_client(handler) as client:
-        client.contacts_run.get(RUN_ID, ContactsRunGetParams(rows_offset=2, rows_limit=3))
+        client.contacts_run.get(RUN_ID, ContactsRunGetParams(rows_offset=2, rows_limit=3, include_unfit=True))
         client.contacts_run.list(ContactsRunListParams(limit=5))
         client.contacts_run.cancel(RUN_ID)
         client.contacts_run.continue_(RUN_ID, ContinueRunRequest(generation=2, redo=True))
         assert client.contacts_run.events(RUN_ID, ContactsRunEventsParams(after=4, limit=10)).next_cursor == 5
     assert seen == [
-        ("GET", RUN_PATH, {"rows_offset": "2", "rows_limit": "3"}),
+        ("GET", RUN_PATH, {"rows_offset": "2", "rows_limit": "3", "include_unfit": "true"}),
         ("GET", "/v1/contacts/run", {"limit": "5"}),
         ("POST", RUN_PATH + "/cancel", {}),
         ("POST", RUN_PATH + "/continue", {"generation": 2, "redo": True}),
@@ -340,7 +342,7 @@ def test_public_route_metadata(resource) -> None:
     }
 
 
-@pytest.mark.parametrize("flag", ["include_linkedin_only", "include_public_emails"])
+@pytest.mark.parametrize("flag", ["include_linkedin_only", "include_public_emails", "include_unvalidated"])
 @pytest.mark.parametrize(("value", "expected"), [("omit", None), (None, None), (False, False), (True, True)])
 def test_boolean_flags_never_go_out_as_null(flag: str, value: object, expected: bool | None) -> None:
     extra = {} if value == "omit" else {flag: value}
@@ -349,3 +351,55 @@ def test_boolean_flags_never_go_out_as_null(flag: str, value: object, expected: 
     ).to_wire()
     assert wire.get(flag) is expected
     assert (flag in wire) is (expected is not None)
+
+
+@pytest.mark.parametrize("mode", ["contacts", "validate"])
+def test_mode_and_include_unvalidated_reach_the_wire(mode: str) -> None:
+    wire = ContactsRunRequest.model_validate(
+        {"companies": {"source": "domains", "domains": ["acme.com"]}, "mode": mode, "include_unvalidated": True}
+    ).to_wire()
+    assert wire["mode"] == mode
+    assert wire["include_unvalidated"] is True
+
+
+@pytest.mark.parametrize("extra", [{}, {"mode": None}])
+def test_unset_mode_stays_off_the_wire(extra: dict[str, None]) -> None:
+    wire = ContactsRunRequest.model_validate(
+        {"companies": {"source": "domains", "domains": ["acme.com"]}} | extra
+    ).to_wire()
+    assert "mode" not in wire
+
+
+def test_mode_rejects_unknown_value() -> None:
+    with pytest.raises(pydantic.ValidationError):
+        ContactsRunRequest.model_validate({"companies": {"source": "domains", "domains": ["acme.com"]}, "mode": "x"})
+
+
+def test_unverified_delivery_fields_parse() -> None:
+    run = ContactsRun.model_validate(
+        run_payload(
+            "done",
+            summary={"companies_delivered": 1, "unverified_contacts": 3},
+            companies=[
+                {
+                    "domain": "acme.com",
+                    "status": "delivered",
+                    "unverified_contacts": 2,
+                    "contacts": [
+                        {"row_key": "a", "domain": "acme.com", "email": "a@acme.com", "email_status": "Unverified"},
+                        {"row_key": "b", "domain": "acme.com", "email_status": "Some New Status"},
+                    ],
+                }
+            ],
+        )
+    )
+    assert run.summary is not None
+    assert run.summary.unverified_contacts == 3
+    assert run.companies[0].status == "delivered"
+    assert run.companies[0].unverified_contacts == 2
+    assert [row.email_status for row in run.companies[0].contacts] == ["Unverified", "Some New Status"]
+
+
+def test_unverified_fields_default_when_absent() -> None:
+    assert module.RunCompanyResponse(domain="acme.com", status="pending").unverified_contacts is None
+    assert module.ContactsRunSummary().unverified_contacts is None
