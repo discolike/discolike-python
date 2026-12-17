@@ -45,6 +45,15 @@ class CompaniesRedirectsParams(DiscolikeRequest):
 
 
 class CompaniesVendorsParams(DiscolikeRequest):
+    max_records: Annotated[
+        int | None,
+        Field(
+            description="Maximum records to return, in domain order.",
+            ge=1,
+            le=10000,
+            title="Max Records",
+        ),
+    ] = 10000
     domain: Annotated[str, Field(title="Domain")]
     match: Annotated[Literal["client", "vendor"] | None, Field(title="Match")] = "client"
 
@@ -2637,6 +2646,15 @@ class MatchCompanyParams(DiscolikeRequest):
             title="Min Match Confidence",
         ),
     ] = 50
+    max_records: Annotated[
+        int | None,
+        Field(
+            description="Maximum matches to return (1-100), best match_confidence first. Default 10.",
+            ge=1,
+            le=100,
+            title="Max Records",
+        ),
+    ] = 10
 
 
 class MatchBulkParams(DiscolikeRequest):

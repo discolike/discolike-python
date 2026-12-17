@@ -227,9 +227,10 @@ def test_match_single_forwards_min_match_confidence(install_build_client: Callab
         return httpx2.Response(200, json={"domain": "acme.com"})
 
     install_build_client(handler)
-    result = runner.invoke(app, ["match", "Acme", "--min-match-confidence", "80"])
+    result = runner.invoke(app, ["match", "Acme", "--min-match-confidence", "80", "--max-records", "3"])
     assert result.exit_code == 0, result.output
     assert captured["request"].url.params.get("min_match_confidence") == "80"
+    assert captured["request"].url.params.get("max_records") == "3"
 
 
 def test_match_bulk_forwards_column_flags_and_confidence(

@@ -90,12 +90,17 @@ def vendors(
     ctx: typer.Context,
     domain: str = typer.Argument(..., help=DOMAIN_HELP),
     match: str | None = typer.Option(None, "--match", help=MATCH_HELP),
+    max_records: int | None = typer.Option(
+        None, "--max-records", help="Maximum rows to return (1-10000). Each row bills 1 record."
+    ),
     fmt: str | None = typer.Option(None, "--format", help=FORMAT_HELP),
 ) -> None:
     """Vendors associated with a company domain."""
     from discolike_cli.main import get_client
 
-    request = build_request(CompaniesVendorsParams, _merge_params(None, domain=domain, match=match))
+    request = build_request(
+        CompaniesVendorsParams, _merge_params(None, domain=domain, match=match, max_records=max_records)
+    )
     emit(get_client(ctx).companies.vendors(request), fmt=fmt)
 
 
