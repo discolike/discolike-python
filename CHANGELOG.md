@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- SDK: `min_match_confidence` on `MatchCompanyParams` and `MatchBulkParams` now defaults to 65 on the server (was 50), so weak guesses are left out; a single match with nothing above it returns no matches and costs nothing. Set it to 50 for the old behavior.
 - SDK: `MatchCompanyParams.max_records` (1-100) sets how many matches a call returns and bills. With the API release that knows it, `client.match.company()` returns the 10 best matches by default instead of up to 100, in every SDK version.
 - SDK: `CompaniesVendorsParams.max_records` (1-10,000) caps the vendor rows a call returns and bills.
 - CLI: `discolike match --max-records` and `discolike company vendors --max-records` set the same fields.

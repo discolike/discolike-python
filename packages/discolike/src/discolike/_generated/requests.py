@@ -2640,12 +2640,12 @@ class MatchCompanyParams(DiscolikeRequest):
     min_match_confidence: Annotated[
         int | None,
         Field(
-            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 50, the standard quality floor.",
+            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 65, the standard quality floor.",
             ge=50,
             le=100,
             title="Min Match Confidence",
         ),
-    ] = 50
+    ] = 65
     max_records: Annotated[
         int | None,
         Field(
@@ -2690,12 +2690,12 @@ class MatchBulkParams(DiscolikeRequest):
     min_match_confidence: Annotated[
         int | None,
         Field(
-            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 50, the standard quality floor.",
+            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 65, the standard quality floor.",
             ge=50,
             le=100,
             title="Min Match Confidence",
         ),
-    ] = 50
+    ] = 65
 
 
 class LLMProviderCreateRequest(DiscolikeRequest):
