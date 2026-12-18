@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2 (2026-12-17)
+
+- SDK: `min_match_confidence` on `MatchCompanyParams` and `MatchBulkParams` now defaults to 65 on the server (was 50), so weak guesses are left out; a single match with nothing above it returns no matches and costs nothing. Set it to 50 for the old behavior.
+- SDK: `MatchCompanyParams.max_records` (1-100) sets how many matches a call returns and bills. With the API release that knows it, `client.match.company()` returns the 10 best matches by default instead of up to 100, in every SDK version.
+- SDK: `CompaniesVendorsParams.max_records` (1-10,000) caps the vendor rows a call returns and bills.
+- CLI: `discolike match --max-records` and `discolike company vendors --max-records` set the same fields.
+
 ## 0.8.1 (2026-12-16)
 
 - SDK: `ContactsRunRequest.mode` (`"contacts"` or `"validate"`) and `include_unvalidated` (both omitted unless set) choose whether a run validates emails and whether it also delivers fit contacts whose email was not validated. Rows can have `email_status` `"Unverified"`, companies can have status `"delivered"`, and companies and the run summary gain an optional `unverified_contacts` count. They need an API release that knows the fields. With that release `include_unvalidated` is on by default; set it to `False` for validated contacts only.

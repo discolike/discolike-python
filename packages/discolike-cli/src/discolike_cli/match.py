@@ -19,6 +19,9 @@ FORMAT_HELP = "Output format: json or table (table auto-selected on a TTY; falls
 WAIT_HELP = "Block until the job finishes, streaming progress to stderr."
 TIMEOUT_HELP = "Max seconds to wait with --wait."
 MIN_MATCH_CONFIDENCE_HELP = "Minimum match_confidence (inclusive, 50-100) a match must have to be returned."
+MAX_RECORDS_HELP = (
+    "Maximum matches to return (1-100, server default 10), best first. Each match bills 1 record. Not used with --file."
+)
 
 
 @handle_errors
@@ -31,6 +34,7 @@ def match_command(
     country: str | None = typer.Option(None, help="Country to disambiguate the match."),
     zip_code: str | None = typer.Option(None, help="ZIP or postal code to disambiguate the match."),
     min_match_confidence: int | None = typer.Option(None, help=MIN_MATCH_CONFIDENCE_HELP),
+    max_records: int | None = typer.Option(None, "--max-records", help=MAX_RECORDS_HELP),
     strict: bool | None = typer.Option(None, "--strict/--no-strict", help="Toggle strict matching."),
     local_mode: bool | None = typer.Option(None, "--local-mode/--no-local-mode", help="Toggle local matching mode."),
     file: pathlib.Path | None = typer.Option(
@@ -71,6 +75,7 @@ def match_command(
                 country=country,
                 zip_code=zip_code,
                 min_match_confidence=min_match_confidence,
+                max_records=max_records,
                 strict=strict,
                 local_mode=local_mode,
             ),

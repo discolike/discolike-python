@@ -45,6 +45,15 @@ class CompaniesRedirectsParams(DiscolikeRequest):
 
 
 class CompaniesVendorsParams(DiscolikeRequest):
+    max_records: Annotated[
+        int | None,
+        Field(
+            description="Maximum records to return, in domain order.",
+            ge=1,
+            le=10000,
+            title="Max Records",
+        ),
+    ] = 10000
     domain: Annotated[str, Field(title="Domain")]
     match: Annotated[Literal["client", "vendor"] | None, Field(title="Match")] = "client"
 
@@ -2631,12 +2640,21 @@ class MatchCompanyParams(DiscolikeRequest):
     min_match_confidence: Annotated[
         int | None,
         Field(
-            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 50, the standard quality floor.",
+            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 65, the standard quality floor.",
             ge=50,
             le=100,
             title="Min Match Confidence",
         ),
-    ] = 50
+    ] = 65
+    max_records: Annotated[
+        int | None,
+        Field(
+            description="Maximum matches to return (1-100), best match_confidence first. Default 10.",
+            ge=1,
+            le=100,
+            title="Max Records",
+        ),
+    ] = 10
 
 
 class MatchBulkParams(DiscolikeRequest):
@@ -2672,12 +2690,12 @@ class MatchBulkParams(DiscolikeRequest):
     min_match_confidence: Annotated[
         int | None,
         Field(
-            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 50, the standard quality floor.",
+            description="Minimum match_confidence (inclusive, 50-100) a match must have to be returned. Defaults to 65, the standard quality floor.",
             ge=50,
             le=100,
             title="Min Match Confidence",
         ),
-    ] = 50
+    ] = 65
 
 
 class LLMProviderCreateRequest(DiscolikeRequest):
