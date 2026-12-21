@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.4 (2026-12-21)
 
 - SDK: with an API release that queues tasks, a task or contacts run started while 3 are already running is accepted with status `"queued"` instead of a 429, and starts when one finishes. `ContactsRunStatus` lists `"queued"`; every released SDK already keeps polling on it. Time spent queued counts toward `wait()` timeouts, so raise `max_wait` when you submit many at once.
 
