@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3 (2026-12-21)
+
+- SDK: the prompt filters' `sub_industry` accepts all 484 sub-industries the API now offers (was 217). Six moved to a better-fitting parent and are listed under the new one: `SPORTS_AND_RECREATION/OUTDOOR_GEAR_BRAND`, `IT_SERVICES/CUSTOM_SOFTWARE_DEVELOPER`, `IT_SERVICES/MOBILE_APP_DEVELOPER`, `INSURANCE/BENEFITS_BROKER`, `HUMAN_RESOURCES/IT_STAFFING`, `SUPPLY_CHAIN_AND_PROCUREMENT/MOVING_COMPANY`. Discover and count still take any string, and the API matches the old and new key under either parent.
+
 ## 0.8.2 (2026-12-17)
 
 - SDK: `min_match_confidence` on `MatchCompanyParams` and `MatchBulkParams` now defaults to 65 on the server (was 50), so weak guesses are left out; a single match with nothing above it returns no matches and costs nothing. Set it to 50 for the old behavior.
