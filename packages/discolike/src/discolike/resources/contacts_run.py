@@ -30,7 +30,7 @@ DEFAULT_MAX_WAIT_SECONDS = 3600.0
 DEFAULT_POLL_INTERVAL_SECONDS = 5.0
 MIN_POLL_INTERVAL_SECONDS = 5
 
-ContactsRunStatus = Literal["ready", "running", "waiting", "done", "failed", "cancelled"] | str
+ContactsRunStatus = Literal["queued", "ready", "running", "waiting", "done", "failed", "cancelled"] | str
 ContactsRunStepName = Literal["find_contacts", "find_missing", "review", "find_emails", "discover", "validate"] | str
 ContactsRunStepStatus = Literal["pending", "running", "done", "failed", "skipped", "cancelled"] | str
 

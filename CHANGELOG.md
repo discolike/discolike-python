@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- SDK: with an API release that queues tasks, a task or contacts run started while 3 are already running is accepted with status `"queued"` instead of a 429, and starts when one finishes. `ContactsRunStatus` lists `"queued"`; every released SDK already keeps polling on it. Time spent queued counts toward `wait()` timeouts, so raise `max_wait` when you submit many at once.
+
 ## 0.8.3 (2026-12-21)
 
 - SDK: the prompt filters' `sub_industry` accepts all 484 sub-industries the API now offers (was 217). Six moved to a better-fitting parent and are listed under the new one: `SPORTS_AND_RECREATION/OUTDOOR_GEAR_BRAND`, `IT_SERVICES/CUSTOM_SOFTWARE_DEVELOPER`, `IT_SERVICES/MOBILE_APP_DEVELOPER`, `INSURANCE/BENEFITS_BROKER`, `HUMAN_RESOURCES/IT_STAFFING`, `SUPPLY_CHAIN_AND_PROCUREMENT/MOVING_COMPANY`. Discover and count still take any string, and the API matches the old and new key under either parent.
