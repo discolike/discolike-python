@@ -34,7 +34,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-cli = ["discolike-cli==0.8.2"]
+cli = ["discolike-cli==0.8.3"]
 
 [project.urls]
 Homepage = "https://www.discolike.com"
