@@ -100,6 +100,30 @@ rows = client.contacts_run.rows(run.id)
 
 `companies` takes `{"source": "prompt", "icp_text": ...}`, `{"source": "domains", "domains": [...]}` or `{"source": "lookalike", "persona_ids": [...]}`; `max_companies` (default 500) is the number of companies to deliver contacts at and `per_company` (default 10) caps each one. `include_linkedin_only=True` also delivers people whose email could not be verified, with their LinkedIn profile, at 1 record each. `include_public_emails=True` adds each company's public role inbox (info@, sales@ ...) as `public_email`: free, unverified, and not a validated contact. `mode="contacts"` delivers fit contacts without validating emails; `mode="validate"` (the API default) validates them. Fit contacts whose email was not validated are delivered too unless you set `include_unvalidated=False`, with `email_status` `"Unverified"`, and the email only when it is indexed for that person; companies with only such contacts have status `"delivered"`, and `unverified_contacts` counts them per company and in the run summary. All four stay off the wire unless set. `JobTimeoutError` from `wait()` stops local polling only; the run keeps going. `contacts.search`, `contacts.count` and `contacts.generate` are deprecated in favor of contacts runs; their endpoints sunset on 2026-12-31.
 
+### Validating and finding emails
+
+`client.contacts_emails` takes up to 500 rows per call. A row with an `email` is validated; a row with `first_name`, `last_name` and `domain` is a search for that person's address. With all four fields the email is validated only, unless you set `find_if_invalid=True`, which searches at `domain` when the address turns out invalid.
+
+```python
+from discolike.requests import ContactEmailsRequest
+
+batch = client.contacts_emails.create(
+    ContactEmailsRequest.model_validate(
+        {
+            "contacts": [
+                {"ref": "crm-1", "email": "jane@example.com"},
+                {"ref": "crm-2", "first_name": "Jane", "last_name": "Doe", "domain": "example.com"},
+            ]
+        }
+    )
+)
+done = client.contacts_emails.wait(batch.id)
+for row in done.results:
+    print(row.ref, row.status, row.email, row.source)
+```
+
+Results come back in the order you sent them, with your `ref`. `status` is `valid`, `invalid`, `not_found` or `unknown` (`pending` until a row is finished), and `source` says whether the address is the one you `submitted` or one we `found`. A valid or found email bills 5 records, an invalid or not found one bills 1, and `unknown` is free. Each row bills once, for its final answer; sending the same row again bills again.
+
 ### Contact generation without an LLM key
 
 `contacts.generate` runs on your own search provider plus either your own LLM or DiscoLike Groove, DiscoLike's native extractor. Pass `NATIVE_ENGINE` to skip the LLM entirely:

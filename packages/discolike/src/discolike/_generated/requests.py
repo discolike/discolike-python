@@ -2929,6 +2929,30 @@ class BulkContactMatchQueryItem(DiscolikeRequest):
     ] = None
 
 
+class ContactEmail(DiscolikeRequest):
+    ref: Annotated[
+        str | None,
+        Field(
+            description="Your own id for this row, returned with its result",
+            max_length=512,
+            title="Ref",
+        ),
+    ] = None
+    email: Annotated[str | None, Field(description="Address to validate", title="Email")] = None
+    first_name: Annotated[
+        str | None,
+        Field(description="First name, required to find an address", title="First Name"),
+    ] = None
+    last_name: Annotated[
+        str | None,
+        Field(description="Last name, required to find an address", title="Last Name"),
+    ] = None
+    domain: Annotated[
+        str | None,
+        Field(description="Company domain, required to find an address", title="Domain"),
+    ] = None
+
+
 class ContactsPeopleFit(DiscolikeRequest):
     fit: Annotated[str | None, Field(max_length=4000, min_length=1, title="Fit")] = (
         "Senior executives and decision makers"
@@ -3599,6 +3623,25 @@ class BulkContactMatchRequest(DiscolikeRequest):
         int | None,
         Field(description="Maximum matches per query (1-20).", ge=1, le=20, title="Limit"),
     ] = 10
+
+
+class ContactEmailsRequest(DiscolikeRequest):
+    contacts: Annotated[
+        list[ContactEmail],
+        Field(
+            description="Rows to check: `email` to validate it, or `first_name`, `last_name` and `domain` to find one",
+            max_length=500,
+            min_length=1,
+            title="Contacts",
+        ),
+    ]
+    find_if_invalid: Annotated[
+        bool | None,
+        Field(
+            description="When a row has all four fields and its email is invalid, find the right one at `domain`",
+            title="Find If Invalid",
+        ),
+    ] = False
 
 
 class PromptCompanies(DiscolikeRequest):

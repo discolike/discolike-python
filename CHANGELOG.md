@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- SDK: `client.contacts_emails` validates email addresses you have and finds the ones you don't, up to 500 rows per call: `create()` submits, `wait()` polls until every row has a final answer, `get()` returns the results so far. Give a row an `email` to validate it, or `first_name`, `last_name` and `domain` to find one; with all four and `find_if_invalid=True`, an invalid address is replaced by the right one when it can be found. Valid and found emails bill 5 records, invalid and not found bill 1, unknown is free. It needs an API release that has `/contacts/emails`. `client.email` is unchanged.
+- CLI: `discolike contacts emails create` submits a CSV (`--contacts-file`) and/or addresses (`--email`), and `discolike contacts emails get ID` shows the results; both take `--wait`.
+
 ## 0.8.4 (2026-12-21)
 
 - SDK: with an API release that queues tasks, a task or contacts run started while 3 are already running is accepted with status `"queued"` instead of a 429, and starts when one finishes. `ContactsRunStatus` lists `"queued"`; every released SDK already keeps polling on it. Time spent queued counts toward `wait()` timeouts, so raise `max_wait` when you submit many at once.

@@ -21,6 +21,8 @@ from discolike._generated.requests import CompaniesRedirectsParams
 from discolike._generated.requests import CompaniesScoreParams
 from discolike._generated.requests import CompaniesSubsidiariesParams
 from discolike._generated.requests import CompaniesVendorsParams
+from discolike._generated.requests import ContactEmail
+from discolike._generated.requests import ContactEmailsRequest
 from discolike._generated.requests import ContactFilters
 from discolike._generated.requests import ContactGenerateRequest
 from discolike._generated.requests import ContactsCountParams
@@ -58,6 +60,8 @@ __all__ = [
     "CompaniesScoreParams",
     "CompaniesSubsidiariesParams",
     "CompaniesVendorsParams",
+    "ContactEmail",
+    "ContactEmailsRequest",
     "ContactFilters",
     "ContactGenerateRequest",
     "ContactsCountParams",

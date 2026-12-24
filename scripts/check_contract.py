@@ -27,6 +27,9 @@ from discolike.resources.companies import Redirect
 from discolike.resources.companies import Score
 from discolike.resources.companies import Subsidiary
 from discolike.resources.companies import Vendor
+from discolike.resources.contacts_emails import ContactEmailResult
+from discolike.resources.contacts_emails import ContactEmailsResponse
+from discolike.resources.contacts_emails import ContactEmailsSubmitted
 from discolike.resources.contacts_run import ContactsRun
 from discolike.resources.contacts_run import ContactsRunEvent
 from discolike.resources.contacts_run import ContactsRunEventsResponse
@@ -56,6 +59,9 @@ MIRRORED_SCHEMAS: dict[str, type[DiscolikeModel]] = {
     "PublicLinkResult": PublicLink,
     "MatchResponse": MatchResponse,
     "SavedQueriesListResponse": SavedQueries,
+    "ContactEmailsSubmitted": ContactEmailsSubmitted,
+    "ContactEmailResult": ContactEmailResult,
+    "ContactEmailsResponse": ContactEmailsResponse,
 }
 # Schemas of routes the platform hides from its public spec: checked only when the loaded spec carries them.
 HIDDEN_MIRRORED_SCHEMAS: dict[str, type[DiscolikeModel]] = {

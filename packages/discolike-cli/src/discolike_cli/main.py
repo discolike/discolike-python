@@ -18,6 +18,7 @@ from discolike_cli import auth
 from discolike_cli import bulk
 from discolike_cli import company
 from discolike_cli import contacts
+from discolike_cli import contacts_emails
 from discolike_cli import contacts_run
 from discolike_cli import discogen
 from discolike_cli import discover
@@ -84,6 +85,7 @@ app.add_typer(bulk.app, name="bulk")
 app.add_typer(company.app, name="company")
 app.add_typer(contacts.app, name="contacts")
 contacts.app.add_typer(contacts_run.app, name="run")
+contacts.app.add_typer(contacts_emails.app, name="emails")
 app.add_typer(discogen.app, name="discogen")
 app.add_typer(email.app, name="email")
 app.add_typer(queries.app, name="queries")
